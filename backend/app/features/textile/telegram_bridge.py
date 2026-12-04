@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import os
+import re
 from typing import Any
 
 import httpx
@@ -103,12 +104,34 @@ def _download_telegram_file(token: str, file_id: str) -> tuple[str | None, str |
         return None, None
 
 
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F1E0-\U0001F1FF"
+    "\U0001F300-\U0001FAFF"
+    "\U00002600-\U000027BF"
+    "\U0000FE0F"
+    "\U0000200D"
+    "\U00002300-\U000023FF"
+    "\U00002B00-\U00002BFF"
+    "]+",
+    flags=re.UNICODE,
+)
+
+
+def _strip_emojis(text: str) -> str:
+    cleaned = _EMOJI_RE.sub("", text)
+    return re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+
+
 def _send_telegram_reply(token: str, chat_id: int, text: str) -> bool:
+    clean_text = _strip_emojis(text)
+    if not clean_text:
+        return False
     try:
         with httpx.Client(timeout=5.0) as client:
             resp = client.post(
                 f"{TELEGRAM_API_BASE}/bot{token}/sendMessage",
-                json={"chat_id": chat_id, "text": text},
+                json={"chat_id": chat_id, "text": clean_text},
             )
             resp.raise_for_status()
             return True
@@ -120,17 +143,17 @@ def _send_telegram_reply(token: str, chat_id: int, text: str) -> bool:
 def _build_welcome_text() -> str:
     dash = get_dashboard()
     return (
-        "🧵 Salom! Men tikuv fabrikangizning aqlli yordamchisiman\n"
-        f"🏭 {dash.factory_name}\n\n"
-        "Kunlik ishni menga 3 ta oson usulda yuborishingiz mumkin:\n"
-        "1️⃣ Oddiy matn yozing (qanday gapirsangiz shunday!)\n"
-        "2️⃣ Ovozli xabar yuboring — o'zim tushunib jadvalga solaman\n"
-        "3️⃣ Smena daftarini rasmga olib yuboring — o'zim o'qiyman\n\n"
-        "📝 Hoziroq sinab ko'ring (nusxa olib yuboring):\n"
+        "Salom! Men tikuv fabrikangizning yordamchisiman.\n"
+        f"Fabrika: {dash.factory_name}\n\n"
+        "Kunlik ishni 3 ta oson usulda yuborishingiz mumkin:\n"
+        "1. Oddiy matn yozing (qanday gapirsangiz shunday)\n"
+        "2. Ovozli xabar yuboring — o'zim tushunib jadvalga solaman\n"
+        "3. Smena daftarini rasmga olib yuboring — o'zim o'qiyman\n\n"
+        "Sinab ko'rish uchun nusxa olib yuboring:\n"
         "3-patok NMN-2401: bugun 420 ta polo tikdik, 2 ta overlokchi kelmadi, OTK 340 ta qabul qildi, 15 tasi qayta tikishga ketdi\n\n"
-        "⚡ Tez tugmalar:\n"
-        "/holat — Fabrika bugun qanday ishlayapti?\n"
-        "/buyurtmalar — Qaysi buyurtma kechikyapti?\n"
+        "Tez buyruqlar:\n"
+        "/holat — Fabrika bugun qanday ishlayapti\n"
+        "/buyurtmalar — Qaysi buyurtma kechikyapti\n"
         "/reset — Sinov ma'lumotlarini boshidan boshlash"
     )
 
@@ -139,36 +162,36 @@ def _build_status_text() -> str:
     dash = get_dashboard()
     kpi = dash.kpi
     top_alert = (
-        f"\n🚨 Eng katta muammo:\n{dash.balance_alerts[0].message_uz}"
+        f"\nEng katta muammo:\n- {dash.balance_alerts[0].message_uz}"
         if dash.balance_alerts
-        else "\n✅ Hamma sexlarda hisob-kitob toza!"
+        else "\nHamma sexlarda hisob-kitob toza."
     )
     top_action = (
-        f"\n💡 Nima qilish kerak:\n{dash.ai_top_scenarios[0].title_uz} "
+        f"\nNima qilish kerak:\n- {dash.ai_top_scenarios[0].title_uz} "
         f"(${dash.ai_top_scenarios[0].extra_cost_usd:.0f} sarflab, "
         f"${dash.ai_top_scenarios[0].penalty_saved_usd:.0f} jarimadan qutulasiz)"
         if dash.ai_top_scenarios
         else ""
     )
     return (
-        f"📊 {dash.factory_name} — Bugungi holat\n"
-        f"🔴 Kechikayotgan: {kpi.red_count} ta | 🟡 Xavfli: {kpi.yellow_count} ta | 🟢 Joyida: {kpi.green_count} ta\n"
-        f"💸 Kechikish va brak zarari xavfi: ${kpi.total_money_at_risk_usd:,.0f}\n"
-        f"⚖️ Hisobda chiqmayotgan kiyim: {kpi.total_pripiska_units} dona\n"
-        f"🏦 Oylik kuni kassa yetishmovchiligi: {kpi.peak_cash_gap_uzs_mln:.1f} mln so'm ({kpi.peak_cash_gap_week})"
+        f"{dash.factory_name} — Bugungi holat\n\n"
+        f"Xavfli: {kpi.red_count} ta | Diqqat: {kpi.yellow_count} ta | Joyida: {kpi.green_count} ta\n"
+        f"Jarima va brak xavfi: ${kpi.total_money_at_risk_usd:,.0f}\n"
+        f"Hisobda chiqmayotgan kiyim: {kpi.total_pripiska_units} dona\n"
+        f"Oylik kuni kassa yetishmovchiligi: {kpi.peak_cash_gap_uzs_mln:.1f} mln so'm ({kpi.peak_cash_gap_week})"
         f"{top_alert}{top_action}"
     )
 
 
 def _build_orders_text() -> str:
     dash = get_dashboard()
-    lines = ["📋 Barcha buyurtmalar holati:"]
+    lines = ["Barcha buyurtmalar holati:", ""]
     for o in dash.orders:
-        icon = "🔴" if o.status == "RED" else ("🟡" if o.status == "YELLOW" else "🟢")
+        label = "[Xavfli]" if o.status == "RED" else ("[Diqqat]" if o.status == "YELLOW" else "[Joyida]")
         delay_txt = f"{o.projected_delay_days} kun kechikyapti" if o.projected_delay_days > 0 else "vaqtida ketadi"
         lines.append(
-            f"{icon} {o.order_id} · {o.product_name} ({o.line_id}) — "
-            f"{delay_txt} | zarar xavfi: ${o.money_at_risk_usd:,.0f}"
+            f"{label} {o.order_id} - {o.product_name} ({o.line_id}) | "
+            f"{delay_txt} | xavf: ${o.money_at_risk_usd:,.0f}"
         )
     return "\n".join(lines)
 
@@ -179,9 +202,13 @@ def process_telegram_update(update: dict[str, Any]) -> tuple[int | None, bool]:
     if not isinstance(msg, dict):
         return None, False
 
+    # Ignore stickers, GIF animations, and dice cleanly (no stickers or emojis in bot flow)
+    if msg.get("sticker") or msg.get("animation") or msg.get("dice"):
+        return None, False
+
     chat_id = (msg.get("chat") or {}).get("id")
     token = _get_bot_token()
-    raw_text = str(msg.get("text") or msg.get("caption") or "").strip()
+    raw_text = _strip_emojis(str(msg.get("text") or msg.get("caption") or ""))
 
     # Handle interactive slash commands
     cmd = raw_text.split()[0].lower().split("@")[0] if raw_text.startswith("/") else ""
@@ -197,7 +224,7 @@ def process_telegram_update(update: dict[str, Any]) -> tuple[int | None, bool]:
     if cmd == "/reset":
         reset_textile_demo()
         replied = (
-            _send_telegram_reply(token, chat_id, "🔄 Demo holati Namangan boshlang'ich raqamlariga qaytarildi!")
+            _send_telegram_reply(token, chat_id, "Sinov holati boshlang'ich raqamlarga qaytarildi.")
             if (token and isinstance(chat_id, int))
             else False
         )
@@ -256,22 +283,22 @@ def process_telegram_update(update: dict[str, Any]) -> tuple[int | None, bool]:
     if token and isinstance(chat_id, int):
         earned_fmt = f"{ingested.parsed.brigadir_piece_rate_earned_uzs:,}".replace(",", " ")
         alert_line = (
-            f"\n🚨 Diqqat:\n{ingested.new_alerts[0].message_uz}"
+            f"\nDiqqat:\n- {ingested.new_alerts[0].message_uz}"
             if ingested.new_alerts
-            else "\n✅ Hamma raqamlar bir-biriga to'g'ri chiqdi!"
+            else "\nHamma raqamlar bir-biriga to'g'ri chiqdi."
         )
         top_rec = (
-            f"\n💡 Tavsiya: {ingested.recommended_scenarios[0].title_uz} "
+            f"\nTavsiya: {ingested.recommended_scenarios[0].title_uz} "
             f"(${ingested.recommended_scenarios[0].penalty_saved_usd:.0f} jarimani saqlab qoladi)"
             if ingested.recommended_scenarios
             else ""
         )
-        mode_uz = "🤖 AI jonli tahlil qildi" if ingested.source_mode == "live-api" else "⚡ Tezkor tahlil qilindi"
+        mode_uz = "AI jonli tahlil qildi" if ingested.source_mode == "live-api" else "Tezkor tahlil qilindi"
         reply_text = (
-            f"✅ Hisobotingiz yozib olindi ({ingested.parsed.order_id} · {ingested.parsed.line_id})\n"
-            f"{mode_uz}\n"
-            f"📊 {ingested.parsed.summary_uz}\n"
-            f"💰 Bugungi ishbay haqingiz: {earned_fmt} so'm"
+            f"Hisobotingiz yozib olindi ({ingested.parsed.order_id} - {ingested.parsed.line_id})\n"
+            f"Holat: {mode_uz}\n\n"
+            f"{ingested.parsed.summary_uz}\n"
+            f"Bugungi ishbay haqingiz: {earned_fmt} so'm"
             f"{alert_line}{top_rec}"
         )
         reply_sent = _send_telegram_reply(token, chat_id, reply_text)
@@ -350,10 +377,10 @@ async def run_telegram_polling_loop() -> None:
                     f"{TELEGRAM_API_BASE}/bot{token}/setMyCommands",
                     json={
                         "commands": [
-                            {"command": "start", "description": "Boshlash va hisobot namunalari"},
-                            {"command": "holat", "description": "Fabrika svetofori va Money-at-Risk"},
-                            {"command": "buyurtmalar", "description": "Barcha 8 ta buyurtma ro'yxati"},
-                            {"command": "reset", "description": "Namangan demo holatini tiklash"},
+                            {"command": "start", "description": "Boshlash va hisobot yuborish"},
+                            {"command": "holat", "description": "Fabrika bugun qanday ishlayapti"},
+                            {"command": "buyurtmalar", "description": "Qaysi buyurtmalar kechikyapti"},
+                            {"command": "reset", "description": "Sinov raqamlarini qaytarish"},
                         ]
                     },
                 )

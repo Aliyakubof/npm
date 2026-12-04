@@ -179,3 +179,32 @@ def test_offline_fallback_survives_network_failure_with_api_key_set(
     assert resp.parsed.order_id == "NMN-2402"
     assert resp.source_mode in ("deterministic-fallback", "local-cache")
 
+
+def test_telegram_ignores_stickers_and_strips_emojis(isolated_textile_env: Path) -> None:
+    from app.features.textile.telegram_bridge import (
+        _build_orders_text,
+        _build_status_text,
+        _build_welcome_text,
+        _strip_emojis,
+        process_telegram_update,
+    )
+
+    # Stickers and emoji-only messages must be ignored cleanly
+    rep_id, replied = process_telegram_update(
+        {"message": {"chat": {"id": 123}, "sticker": {"file_id": "abc"}}}
+    )
+    assert rep_id is None
+    assert replied is False
+
+    rep_id2, replied2 = process_telegram_update(
+        {"message": {"chat": {"id": 123}, "text": "\U0001F525\U0001F44D"}}
+    )
+    assert rep_id2 is None
+    assert replied2 is False
+
+    # Outgoing texts and sanitizer must contain zero emoji characters
+    assert _strip_emojis("Salom \U0001F3ED 3-patok \u2705") == "Salom 3-patok"
+    for text in (_build_welcome_text(), _build_status_text(), _build_orders_text()):
+        assert _strip_emojis(text) == text.strip()
+
+

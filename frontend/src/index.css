@@ -1,67 +1,140 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #fafafa;
-    color: #111318;
+    background-color: #f6f6f2;
+    color: #191918;
     scrollbar-gutter: stable;
     overflow-y: scroll;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    letter-spacing: -0.01em;
   }
 
   body {
     min-height: 100vh;
-    background-color: #fafafa;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: #f6f6f2;
   }
 }
 
-/* Minimalist quiet surfaces — hairline borders, zero heavy shadows */
+/* Warm, serene elevated paper surfaces */
 .surface-card {
   background-color: #ffffff;
-  border: 1px solid #e8e8ec;
+  border: 1px solid #e8e6e0;
+  box-shadow:
+    0 1px 2px rgba(25, 25, 24, 0.03),
+    0 10px 28px -16px rgba(25, 25, 24, 0.08);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Refined minimal range slider */
-input[type="range"].minimal-range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 4px;
-  border-radius: 9999px;
-  background: #e5e7eb;
-  outline: none;
+/* Pleasant, refined micro-animations */
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-input[type="range"].minimal-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 15px;
-  height: 15px;
-  border-radius: 9999px;
-  background: #0f5132;
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px #0f5132;
-  cursor: pointer;
+@keyframes panelSwap {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-input[type="range"].minimal-range::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
-  border-radius: 9999px;
-  background: #0f5132;
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px #0f5132;
-  cursor: pointer;
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes liveAura {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 91, 51, 0.35);
+  }
+  60% {
+    box-shadow: 0 0 0 6px rgba(22, 91, 51, 0);
+  }
+}
+
+@keyframes valuePop {
+  0% {
+    opacity: 0.45;
+    transform: translateY(4px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-value-pop {
+  animation: valuePop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-view-enter {
+  animation: viewEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-panel-swap {
+  animation: panelSwap 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-in {
+  animation: toastIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-live-dot {
+  animation: liveAura 2.4s ease-out infinite;
+}
+
+.stagger-1 {
+  animation: viewEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+.stagger-2 {
+  animation: viewEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+.stagger-3 {
+  animation: viewEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+
+/* Smooth collapsible accordion using CSS grid rows */
+.accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion-content[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.accordion-inner {
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

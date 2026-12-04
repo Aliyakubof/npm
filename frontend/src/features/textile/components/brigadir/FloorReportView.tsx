@@ -84,17 +84,17 @@ export function FloorReportView({
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* Live Telegram Connection Pill */}
+    <div className="max-w-3xl mx-auto space-y-6 animate-view-enter">
+      {/* Live Telegram Status Strip */}
       {telegram.botUsername && telegram.botLink && (
         <div className="surface-card rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#0F5132]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#165B33] animate-live-dot shrink-0" />
             <div>
-              <div className="text-sm font-semibold text-[#111318]">
+              <div className="text-sm font-semibold text-[#191918]">
                 @{telegram.botUsername} boti ishlayapti
               </div>
-              <div className="text-xs text-[#6B7280]">
+              <div className="text-xs text-[#63625C]">
                 Telefondan ovoz, matn yoki daftar rasmini yuborsangiz shu yerda o'zi chiqadi
               </div>
             </div>
@@ -103,7 +103,7 @@ export function FloorReportView({
             href={telegram.botLink}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEF7F2] hover:bg-[#DFEFE6] text-[#0F5132] text-xs font-medium transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEF6F1] hover:bg-[#DFEFE5] active:scale-[0.98] text-[#165B33] text-xs font-semibold transition-all duration-200"
           >
             <span>Telegramda ochish</span>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -111,14 +111,16 @@ export function FloorReportView({
         </div>
       )}
 
-      {/* One Simple Composer Card */}
+      {/* Calm Composer Card */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="surface-card rounded-2xl p-6 space-y-4"
+        className="surface-card rounded-2xl p-6 sm:p-7 space-y-4"
       >
         <div>
-          <h2 className="text-base font-semibold text-[#111318]">Bugungi sex hisoboti</h2>
-          <p className="text-xs text-[#6B7280] mt-0.5">
+          <h2 className="text-[18px] font-semibold tracking-tight text-[#191918]">
+            Bugungi sex hisoboti
+          </h2>
+          <p className="text-[13px] text-[#63625C] mt-1">
             Oddiy tilda yozing yoki kunlik daftar rasmini yuklang — tizim sonlarni va ish haqini o'zi sanaydi
           </p>
         </div>
@@ -126,7 +128,7 @@ export function FloorReportView({
         {(imageName || audioName || fileError) && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {imageName && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF7F2] text-[#0F5132]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EEF6F1] text-[#165B33] font-medium">
                 <ImageIcon className="h-3.5 w-3.5" />
                 <span className="truncate max-w-[200px]">{imageName}</span>
                 <button
@@ -142,7 +144,7 @@ export function FloorReportView({
               </span>
             )}
             {audioName && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF7F2] text-[#0F5132]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EEF6F1] text-[#165B33] font-medium">
                 <Mic className="h-3.5 w-3.5" />
                 <span className="truncate max-w-[200px]">{audioName}</span>
                 <button
@@ -171,7 +173,7 @@ export function FloorReportView({
             }
           }}
           placeholder="Masalan: 3-patok NMN-2401 420 ta polo tikdik, 2 ta overlokchi kelmadi, OTK 340 ta oldi..."
-          className="w-full resize-none rounded-xl border border-[#E8E8EC] bg-[#FAFAFA] focus:bg-white focus:border-[#0F5132] focus:outline-none px-4 py-3 text-sm text-[#111318] placeholder:text-[#9AA0AE] transition"
+          className="w-full resize-none rounded-xl border border-[#E8E6E0] bg-[#FAF9F6] focus:bg-white focus:border-[#165B33] focus:outline-none px-4 py-3.5 text-[14.5px] text-[#191918] placeholder:text-[#9A9991] transition-all duration-200"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -205,7 +207,7 @@ export function FloorReportView({
             <button
               type="button"
               onClick={() => photoRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E8E8EC] bg-white hover:bg-[#F4F5F7] text-xs font-medium text-[#5A6070] hover:text-[#111318] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E8E6E0] bg-white hover:bg-[#FAF9F6] active:scale-[0.98] text-xs font-medium text-[#63625C] hover:text-[#191918] transition-all duration-200 cursor-pointer"
             >
               <ImageIcon className="h-4 w-4" />
               <span>Daftar rasmi</span>
@@ -213,7 +215,7 @@ export function FloorReportView({
             <button
               type="button"
               onClick={() => audioRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E8E8EC] bg-white hover:bg-[#F4F5F7] text-xs font-medium text-[#5A6070] hover:text-[#111318] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E8E6E0] bg-white hover:bg-[#FAF9F6] active:scale-[0.98] text-xs font-medium text-[#63625C] hover:text-[#191918] transition-all duration-200 cursor-pointer"
             >
               <Mic className="h-4 w-4" />
               <span>Ovoz fayli</span>
@@ -223,16 +225,16 @@ export function FloorReportView({
           <button
             type="submit"
             disabled={busy || (!text.trim() && !imageBase64 && !audioBase64)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F5132] hover:bg-[#0B3D26] text-white text-sm font-medium transition cursor-pointer disabled:opacity-45"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#165B33] hover:bg-[#114828] active:scale-[0.98] text-white text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-45"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             <span>{busy ? "Tekshirilmoqda..." : "Yuborish"}</span>
           </button>
         </div>
 
-        {/* 3 Simple 1-Click Examples */}
-        <div className="pt-3 border-t border-[#F0F1F4] space-y-2">
-          <div className="text-xs text-[#8A90A0]">Tez sinab ko'rish uchun bosing:</div>
+        {/* 3 Smooth 1-Click Examples */}
+        <div className="pt-3.5 border-t border-[#F0EFEA] space-y-2.5">
+          <div className="text-xs text-[#8F8E86]">Tez sinab ko'rish uchun bosing:</div>
           <div className="flex flex-wrap gap-2">
             {data.presets.slice(0, 3).map((preset) => (
               <button
@@ -246,7 +248,7 @@ export function FloorReportView({
                     text: preset.messageText,
                   })
                 }
-                className="px-3 py-1.5 rounded-full border border-[#E8E8EC] hover:border-[#0F5132] bg-[#FAFAFA] hover:bg-[#EEF7F2] text-xs font-medium text-[#111318] transition cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-2 rounded-full border border-[#E8E6E0] hover:border-[#165B33] bg-[#FAF9F6] hover:bg-[#EEF6F1] hover:-translate-y-[1px] active:scale-[0.98] text-xs font-medium text-[#191918] transition-all duration-200 cursor-pointer disabled:opacity-50"
               >
                 {preset.titleUz}
               </button>
@@ -255,23 +257,26 @@ export function FloorReportView({
         </div>
       </form>
 
-      {/* Clean List of Received Reports */}
+      {/* Received Reports */}
       {data.recentReports.length > 0 && (
         <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-[#111318] px-1">Oxirgi hisobotlar</h3>
+          <h3 className="text-sm font-semibold text-[#191918] px-1">Oxirgi hisobotlar</h3>
           {data.recentReports.map((rep) => (
-            <article key={rep.id} className="surface-card rounded-2xl p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2 text-xs text-[#8A90A0]">
-                <span className="font-semibold text-[#111318]">{rep.senderName}</span>
-                <span>
+            <article
+              key={rep.id}
+              className="surface-card rounded-2xl p-5 space-y-3 animate-panel-swap"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs text-[#8F8E86]">
+                <span className="font-semibold text-[#191918]">{rep.senderName}</span>
+                <span className="font-mono">
                   {rep.lineId} · {rep.orderId}
                 </span>
               </div>
 
-              <p className="text-sm text-[#111318] leading-relaxed">{rep.parsed.summaryUz}</p>
+              <p className="text-[14.5px] text-[#191918] leading-relaxed">{rep.parsed.summaryUz}</p>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F2F3F6]">
-                <div className="text-xs text-[#0F5132] font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-[#F2F1EC]">
+                <div className="text-xs text-[#165B33] font-medium">
                   Bugungi ishbay haqi:{" "}
                   <span className="font-mono font-semibold tabular-nums">
                     {fmtNum(rep.parsed.brigadirPieceRateEarnedUzs)} so'm
@@ -280,7 +285,7 @@ export function FloorReportView({
                 <button
                   type="button"
                   onClick={() => onOpenOrder(rep.orderId)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0F5132] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#165B33] hover:underline cursor-pointer"
                 >
                   <span>Buyurtmani ko'rish</span>
                   <ChevronRight className="h-3.5 w-3.5" />

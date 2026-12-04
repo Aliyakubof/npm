@@ -23,6 +23,24 @@ from app.features.textile.schemas import (
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F1E0-\U0001F1FF"
+    "\U0001F300-\U0001FAFF"
+    "\U00002600-\U000027BF"
+    "\U0000FE0F"
+    "\U0000200D"
+    "\U00002300-\U000023FF"
+    "\U00002B00-\U00002BFF"
+    "]+",
+    flags=re.UNICODE,
+)
+
+
+def _strip_emojis(text: str) -> str:
+    cleaned = _EMOJI_RE.sub("", text)
+    return re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+
 JARGON_KEYWORDS = (
     "patok",
     "liniya",
@@ -244,7 +262,7 @@ def _call_gemini_parse(
         f"Mavjud buyurtmalar:\n{orders_catalog_text}\n\n"
         f"Kim yubordi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Ovoz yoki daftar rasmi]'}\n"
         "MUHIM USLUB QOIDASI: summary_uz ni rasmiy idoraviy tilda EMAS, oddiy odam tushunadigan jonli o'zbek tilida "
-        "1-2 qisqa gap qilib yozing ('nomuvofiqlik', 'qayd etildi', 'tuzilmali' kabi quruq so'zlarni ISHLATMANG!). "
+        "1-2 qisqa gap qilib yozing ('nomuvofiqlik', 'qayd etildi', 'tuzilmali' kabi quruq so'zlarni va hech qanday emoji/stikerlarni ISHLATMANG!). "
         "Agar tikilgan son OTK+brakdan ko'p bo'lsa, sonlarni o'zgartirmang va nechta kiyim chiqmayotganini ochiq ayting."
     )
 
@@ -321,6 +339,8 @@ def parse_brigadir_report(
     )
 
     parsed = ParsedBrigadirReport.model_validate(raw_dict)
+    parsed.summary_uz = _strip_emojis(parsed.summary_uz)
+    parsed.blocker_reason = _strip_emojis(parsed.blocker_reason)
     # Deterministically verify brigadir piece-rate bonus so arithmetic never hallucinates
     matched_order = orders_by_id.get(parsed.order_id, next(iter(orders_by_id.values())))
     expected_piece = max(parsed.qc_passed_delta_qty, parsed.sewn_delta_qty) * int(
@@ -379,7 +399,7 @@ def generate_simulation_advice_uz(
             "Siz Namangandagi tikuv fabrikasi egasining eng ishonchli yordamchisisiz. "
             "Quyidagi ANIQ HISOB-KITOB asosida rahbarga rasmiyatchiliksiz, oddiy va jonli o'zbek tilida "
             "2 qisqa gap bilan maslahat bering ('aralashuv xarajati', 'muvaffaqiyatli o'tkazildi', 'RED/GREEN' "
-            "kabi quruq inglizcha/rasmiy so'zlarni ISHLATMANG, raqamlarni O'ZGARTIRMANG):\n"
+            "kabi quruq inglizcha/rasmiy so'zlarni va hech qanday emoji/stikerlarni ISHLATMANG, raqamlarni O'ZGARTIRMANG):\n"
             f"- Buyurtma: {order.order_id} ({order.product_name}, {order.line_id})\n"
             f"- Kechikish: {sim_math['before_delay_days']} kundan {sim_math['after_delay_days']} kunga tushadi "
             f"({sim_math['days_saved']} kun yutiladi)\n"
@@ -419,4 +439,4 @@ def generate_simulation_advice_uz(
         live_fn=_live if settings.gemini_api_key else None,
         fallback_fn=_fallback,
     )
-    return str(res["decision_summary_uz"]), source_mode, elapsed_ms  # type: ignore[return-value]
+    return _strip_emojis(str(res["decision_summary_uz"])), source_mode, elapsed_ms  # type: ignore[return-value]
