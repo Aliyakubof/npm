@@ -1,5 +1,5 @@
 export type LanguageCode = "uz" | "ru" | "en";
-export type PageId = "overview" | "orders" | "brigadir" | "cluster";
+export type PageId = "overview" | "orders" | "brigadir";
 export type TrafficLight = "RED" | "YELLOW" | "GREEN";
 export type BusinessModel = "FOB" | "CMT";
 export type InputChannel = "telegram_voice" | "telegram_text" | "ledger_photo";
@@ -117,13 +117,18 @@ export interface DemoPreset {
 export interface ParsedReport {
   orderId: string;
   lineId: string;
+  cutDeltaQty: number;
   sewnDeltaQty: number;
   qcPassedDeltaQty: number;
   defectDeltaQty: number;
+  packedDeltaQty: number;
   absentOverlock: number;
   absentRaspashivka: number;
   blockerReason: string;
+  confidence: number;
+  detectedJargonTerms: string[];
   brigadirPieceRateEarnedUzs: number;
+  transcriptUz: string;
   summaryUz: string;
 }
 
@@ -200,6 +205,13 @@ export interface TelegramStatus {
   pollingActive: boolean;
   managerChatCount: number;
   hintUz: string;
+}
+
+export interface TelegramSyncResult {
+  processedCount: number;
+  reportsIngested: number[];
+  replySentCount: number;
+  statusNoteUz: string;
 }
 
 export interface IngestInputPayload {

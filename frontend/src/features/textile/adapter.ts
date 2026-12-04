@@ -10,6 +10,7 @@ import type {
   StoredReportItem,
   SubcontractorPartner,
   TelegramStatus,
+  TelegramSyncResult,
   TextileOrder,
 } from "./types";
 
@@ -101,13 +102,18 @@ export interface RawDashboardResponse {
     parsed: {
       order_id: string;
       line_id: string;
+      cut_delta_qty?: number;
       sewn_delta_qty: number;
       qc_passed_delta_qty: number;
       defect_delta_qty: number;
+      packed_delta_qty?: number;
       absent_overlock: number;
       absent_raspashivka: number;
       blocker_reason: string;
+      confidence?: number;
+      detected_jargon_terms?: string[];
       brigadir_piece_rate_earned_uzs: number;
+      transcript_uz?: string;
       summary_uz: string;
     };
     source_mode: "live-api" | "local-cache" | "deterministic-fallback";
@@ -231,19 +237,31 @@ function mapCashflow(raw: RawDashboardResponse["cashflow_30d"]): CashflowWeek[] 
   }));
 }
 
+export interface RawTelegramSyncResponse {
+  processed_count: number;
+  reports_ingested: number[];
+  reply_sent_count: number;
+  status_note_uz: string;
+}
+
 export function adaptParsedReport(
   raw: RawDashboardResponse["recent_reports"][number]["parsed"]
 ): ParsedReport {
   return {
     orderId: raw.order_id,
     lineId: raw.line_id,
+    cutDeltaQty: raw.cut_delta_qty ?? 0,
     sewnDeltaQty: raw.sewn_delta_qty,
     qcPassedDeltaQty: raw.qc_passed_delta_qty,
     defectDeltaQty: raw.defect_delta_qty,
+    packedDeltaQty: raw.packed_delta_qty ?? 0,
     absentOverlock: raw.absent_overlock,
     absentRaspashivka: raw.absent_raspashivka,
     blockerReason: raw.blocker_reason,
+    confidence: raw.confidence ?? 0.92,
+    detectedJargonTerms: raw.detected_jargon_terms ?? [],
     brigadirPieceRateEarnedUzs: raw.brigadir_piece_rate_earned_uzs,
+    transcriptUz: raw.transcript_uz ?? "",
     summaryUz: raw.summary_uz,
   };
 }
@@ -402,5 +420,14 @@ export function adaptTelegramStatus(raw: RawTelegramStatus): TelegramStatus {
     pollingActive: raw.polling_active,
     managerChatCount: raw.manager_chat_count ?? 0,
     hintUz: raw.hint_uz,
+  };
+}
+
+export function adaptTelegramSync(raw: RawTelegramSyncResponse): TelegramSyncResult {
+  return {
+    processedCount: raw.processed_count,
+    reportsIngested: raw.reports_ingested,
+    replySentCount: raw.reply_sent_count,
+    statusNoteUz: raw.status_note_uz,
   };
 }

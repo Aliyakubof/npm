@@ -8,7 +8,7 @@ interface StatusPillProps {
 
 const STYLES: Record<TrafficLight, { dot: string; wrap: string }> = {
   RED: {
-    dot: "bg-xavf",
+    dot: "bg-xavf animate-risk-dot",
     wrap: "bg-xavf-och text-xavf border-xavf-chegara",
   },
   YELLOW: {
@@ -25,9 +25,9 @@ export function StatusPill({ status, label }: StatusPillProps): React.JSX.Elemen
   const s = STYLES[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium whitespace-nowrap transition-colors duration-200 ${s.wrap}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${s.wrap}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
+      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${s.dot}`} />
       <span>{label}</span>
     </span>
   );

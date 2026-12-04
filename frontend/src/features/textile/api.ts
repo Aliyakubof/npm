@@ -3,11 +3,13 @@ import {
   adaptParsedReport,
   adaptSimulation,
   adaptTelegramStatus,
+  adaptTelegramSync,
   type RawApplyResponse,
   type RawDashboardResponse,
   type RawIngestResponse,
   type RawSimulationResponse,
   type RawTelegramStatus,
+  type RawTelegramSyncResponse,
 } from "./adapter";
 import type {
   DashboardData,
@@ -16,6 +18,7 @@ import type {
   SimulationRequestPayload,
   SimulationResult,
   TelegramStatus,
+  TelegramSyncResult,
 } from "./types";
 
 function detectImageMime(dataUrl?: string): "image/png" | "image/jpeg" | "image/webp" | null {
@@ -90,6 +93,15 @@ export async function fetchTelegramStatus(): Promise<TelegramStatus> {
     managerChatCount: 0,
     hintUz: "Oflayn rejim, Telegram simulyatori tayyor.",
   };
+}
+
+export async function triggerTelegramSync(): Promise<TelegramSyncResult> {
+  const res = await fetch("/api/textile/telegram/poll-once", { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Telegram tekshiruvida xatolik (${res.status})`);
+  }
+  const raw = (await res.json()) as RawTelegramSyncResponse;
+  return adaptTelegramSync(raw);
 }
 
 export async function submitBrigadirReport(
