@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useLanguage } from "../../../../context/LanguageContext";
+import { useTour } from "../../../../context/TourContext";
 import { fmtNum } from "../../i18n";
 import type {
   DashboardData,
@@ -39,6 +40,7 @@ export function FloorReportView({
   onOpenOrder,
 }: FloorReportViewProps): React.JSX.Element {
   const { t, tr } = useLanguage();
+  const { getTourCardClass } = useTour();
   const [text, setText] = useState<string>("");
   const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
   const [imageName, setImageName] = useState<string>("");
@@ -86,7 +88,12 @@ export function FloorReportView({
     <div className="w-full space-y-5">
       {/* 1. Clean Telegram Bot Integration Strip */}
       {telegram.botUsername && telegram.botLink && (
-        <section className="bg-white border border-[#E2E8F0] rounded-xl px-5 py-4 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <section
+          data-tour="floor-telegram"
+          className={`bg-white border border-[#E2E8F0] rounded-xl px-5 py-4 shadow-xs flex flex-wrap items-center justify-between gap-4 ${getTourCardClass(
+            "floor-telegram"
+          )}`}
+        >
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#10B981]" />
@@ -133,8 +140,11 @@ export function FloorReportView({
 
       {/* 2. Clean Composer Form */}
       <form
+        data-tour="floor-composer"
         onSubmit={(e) => void handleSubmit(e)}
-        className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4"
+        className={`bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
+          "floor-composer"
+        )}`}
       >
         <div>
           <h2 className="text-[17px] font-bold text-[#0F172A]">{t.floor.formTitle}</h2>
@@ -261,7 +271,12 @@ export function FloorReportView({
       </form>
 
       {/* 3. Incoming Reports Ledger */}
-      <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+      <section
+        data-tour="floor-feed"
+        className={`bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden ${getTourCardClass(
+          "floor-feed"
+        )}`}
+      >
         <div className="px-5 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
           <h3 className="text-sm font-bold text-[#0F172A]">{t.floor.recentTitle}</h3>
         </div>

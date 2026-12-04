@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Award, ExternalLink, FileEdit, Loader2, RefreshCw } from "lucide-react";
 import { useLanguage } from "../../../context/LanguageContext";
+import { useTour } from "../../../context/TourContext";
 import type { ToastNotice } from "../../textile/types";
 import { fetchGrants, generateGrantDraft } from "../api";
 import type { GrantDraftResult, GrantItem } from "../types";
@@ -12,6 +13,7 @@ interface GrantsCardProps {
 
 export function GrantsCard({ onNotice }: GrantsCardProps): React.JSX.Element {
   const { lang, t } = useLanguage();
+  const { getTourCardClass } = useTour();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
   const [grants, setGrants] = useState<GrantItem[]>([]);
@@ -51,7 +53,12 @@ export function GrantsCard({ onNotice }: GrantsCardProps): React.JSX.Element {
   }
 
   return (
-    <section className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
+    <section
+      data-tour="opp-grants"
+      className={`bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
+        "opp-grants"
+      )}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
         <div className="flex items-start gap-3">
           <span

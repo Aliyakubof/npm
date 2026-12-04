@@ -235,6 +235,26 @@ export interface AppTranslations {
       draftTitle: string;
     };
   };
+  tour: {
+    aboutTooltip: string;
+    aboutLabel: string;
+    gotItBtn: string;
+    skipBtn: string;
+    stepOf: (current: number, total: number) => string;
+    steps: {
+      "control-kpi": { title: string; desc: string };
+      "control-alert": { title: string; desc: string };
+      "control-orders": { title: string; desc: string };
+      "control-inspector": { title: string; desc: string };
+      "control-bottom": { title: string; desc: string };
+      "floor-telegram": { title: string; desc: string };
+      "floor-composer": { title: string; desc: string };
+      "floor-feed": { title: string; desc: string };
+      "opp-skills": { title: string; desc: string };
+      "opp-export": { title: string; desc: string };
+      "opp-grants": { title: string; desc: string };
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<Lang, AppTranslations> = {
@@ -481,6 +501,59 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
         draftBtn: "Ariza asosini yoz",
         draftingBtn: "Yozilmoqda…",
         draftTitle: "Ariza uchun asos matni",
+      },
+    },
+    tour: {
+      aboutTooltip: "Sahifani boshidan tushuntirish",
+      aboutLabel: "Qo'llanma",
+      gotItBtn: "Tushundim",
+      skipBtn: "Yopish",
+      stepOf: (current, total) => `${current} / ${total}`,
+      steps: {
+        "control-kpi": {
+          title: "Bugungi asosiy raqamlar",
+          desc: "Bu uchta karta fabrikaning bugungi ahvolini ko'rsatadi: nechta buyurtma xavfda, kechikish va brakdan qancha pul yo'qotish mumkin va hisobda chiqmayotgan kiyimlar soni.",
+        },
+        "control-alert": {
+          title: "Eng shoshilinch ogohlantirish",
+          desc: "Tizim eng katta zarar keltiradigan muammoni shu yerga chiqaradi. \"Hal qilish\" tugmasini bossangiz, sizni darhol o'sha buyurtmaga olib boradi.",
+        },
+        "control-orders": {
+          title: "Buyurtmalar ro'yxati",
+          desc: "Har bir buyurtma holati rang bilan belgilangan (Xavfli, Diqqat, Joyida). \"Muammoli\" tugmasi orqali faqat shoshilinch buyurtmalarni ajratib ko'rishingiz mumkin.",
+        },
+        "control-inspector": {
+          title: "Buyurtma tahlili va yechimlar",
+          desc: "Tanlangan buyurtma qaysi bosqichda to'xtaganini ko'rsatadi va jarimadan qutulishning eng foydali 3 ta yo'lini hisoblaydi — bittasini tanlab \"Tasdiqlash\" tugmasini bosing.",
+        },
+        "control-bottom": {
+          title: "Xodimlar, kassa va hamkor sexlar",
+          desc: "Pastda bugun ishga chiqqan ustalar soni, 4 haftalik kassa yetishmovchiligi va yordamga tayyor hamkor sexlarning kunlik bo'sh quvvati turadi.",
+        },
+        "floor-telegram": {
+          title: "Telegram bot bilan jonli aloqa",
+          desc: "Brigadirlar Telegram botga ovozli xabarni matn qilib yoki daftar rasmini yuborsa, raqamlar avtomatik shu sahifaga tushadi.",
+        },
+        "floor-composer": {
+          title: "Sexdan yangi xabar kiritish",
+          desc: "Bu yerga sexdan kelgan qisqa matnni yozing yoki kunlik daftar rasmini yuklang — tizim tikilgan kiyim, OTK va yashirin farqni o'zi hisoblaydi.",
+        },
+        "floor-feed": {
+          title: "Oxirgi xabarlar tarixi",
+          desc: "Kelib tushgan barcha xabarlar, hisoblangan ishbay haq va kerakli buyurtmaga bir klikda qaytish tugmasi shu yerda saqlanadi.",
+        },
+        "opp-skills": {
+          title: "Yetishmayotgan mutaxassislar",
+          desc: "Bazadagi kadrlar yetishmovchiligi kuniga nechta kiyim va qancha so'm zarar keltirayotganini ko'rsatadi. \"E'lon tayyorla\" tugmasi bilan tayyor vakansiya olasiz.",
+        },
+        "opp-export": {
+          title: "Chet elga tanitish va PDF pasport",
+          desc: "Bazadagi real quvvat va o'z vaqtida topshirish foizi asosida xorijiy xaridorlar uchun 1 sahifali PDF fabrika pasporti va tayyor inglizcha xat yaratadi.",
+        },
+        "opp-grants": {
+          title: "Mos grantlar va ariza asosi",
+          desc: "Fabrika holatiga mos dasturlar namunalarini ko'rsatadi va \"Ariza asosini yoz\" tugmasi orqali real raqamlaringiz bilan ariza matnini tuzib beradi.",
+        },
       },
     },
   },
@@ -730,6 +803,59 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
         draftTitle: "Основа для заявки на грант",
       },
     },
+    tour: {
+      aboutTooltip: "Показать обучение с начала",
+      aboutLabel: "Гид",
+      gotItBtn: "Понятно",
+      skipBtn: "Закрыть",
+      stepOf: (current, total) => `${current} / ${total}`,
+      steps: {
+        "control-kpi": {
+          title: "Ключевые показатели дня",
+          desc: "Эти 3 карточки показывают главную картину: сколько заказов в риске, возможные потери от штрафов и брака, а также количество неучтённых изделий.",
+        },
+        "control-alert": {
+          title: "Приоритетное предупреждение",
+          desc: "Система выносит наверх самую критичную проблему. Нажмите «Решить», чтобы сразу перейти к проблемному заказу.",
+        },
+        "control-orders": {
+          title: "Список заказов",
+          desc: "Статус каждого заказа отмечен цветом и прогрессом этапов. Кнопка «Проблемные» помогает быстро отфильтровать заказы, требующие внимания.",
+        },
+        "control-inspector": {
+          title: "Детали заказа и варианты решения",
+          desc: "Показывает, на каком этапе возник затор, и рассчитывает 3 выгодных сценария спасения срока — выберите вариант и подтвердите его.",
+        },
+        "control-bottom": {
+          title: "Штат, касса и цеха-партнёры",
+          desc: "Здесь видны выход мастеров на смену сегодня, прогноз кассовых разрывов на 4 недели и свободная мощность надёжных партнёров.",
+        },
+        "floor-telegram": {
+          title: "Связь с Telegram-ботом",
+          desc: "Когда бригадиры отправляют надиктованный отчёт или фото дневника в бота, цифры мгновенно попадают в базу и на экран.",
+        },
+        "floor-composer": {
+          title: "Отправка нового отчёта из цеха",
+          desc: "Введите текст сообщения смены или загрузите фото журнала — система сама извлечёт пошив, ОТК, брак и проверит баланс.",
+        },
+        "floor-feed": {
+          title: "Лента последних сообщений",
+          desc: "Здесь сохраняются все принятые отчёты цеха, рассчитанный сдельный заработок и быстрый переход к нужному заказу.",
+        },
+        "opp-skills": {
+          title: "Дефицит специалистов",
+          desc: "Показывает ежедневные потери выпуска и выручки из-за нехватки кадров. Кнопка «Составить вакансию» сразу готовит объявление.",
+        },
+        "opp-export": {
+          title: "Презентация для экспортных заказчиков",
+          desc: "Формирует 1-страничный PDF-паспорт фабрики и готовое письмо на английском языке строго по реальным данным вашей базы.",
+        },
+        "opp-grants": {
+          title: "Подходящие гранты и основа заявки",
+          desc: "Показывает примеры программ поддержки для фабрики и помогает в один клик подготовить текст обоснования с вашими цифрами.",
+        },
+      },
+    },
   },
 
   en: {
@@ -975,6 +1101,59 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
         draftBtn: "Draft Application Basis",
         draftingBtn: "Drafting…",
         draftTitle: "Grant Rationale Draft",
+      },
+    },
+    tour: {
+      aboutTooltip: "Replay walkthrough from start",
+      aboutLabel: "Guide",
+      gotItBtn: "Got it",
+      skipBtn: "Close",
+      stepOf: (current, total) => `${current} / ${total}`,
+      steps: {
+        "control-kpi": {
+          title: "Daily Executive KPIs",
+          desc: "These three cards summarize orders currently at risk, total penalty and defect exposure, and any unaccounted garments detected across lines.",
+        },
+        "control-alert": {
+          title: "Top Priority Alert",
+          desc: "Highlights the single costliest shop-floor bottleneck right now. Click Resolve to jump directly to that order.",
+        },
+        "control-orders": {
+          title: "Production Orders Ledger",
+          desc: "Each order shows live status, projected delay, and stage progress. Use the At Risk filter to focus only on orders needing action.",
+        },
+        "control-inspector": {
+          title: "Order Diagnostics & AI Scenarios",
+          desc: "Inspects where garments stalled across Cut, Sew, QC, and Pack, then simulates 3 costed recovery options ready to apply in one click.",
+        },
+        "control-bottom": {
+          title: "Workforce, Cashflow & Partner Capacity",
+          desc: "Tracks operator attendance by role today, 4-week payroll cashflow balance, and verified subcontractor capacity ready to help.",
+        },
+        "floor-telegram": {
+          title: "Live Telegram Bot Integration",
+          desc: "Dictated shift reports and ledger photos sent by supervisors in Telegram sync directly into the database and appear here automatically.",
+        },
+        "floor-composer": {
+          title: "Submit New Workshop Report",
+          desc: "Enter a dictated shift update or upload a ledger photo — the system extracts output, QC, defects, and flags discrepancies automatically.",
+        },
+        "floor-feed": {
+          title: "Recent Workshop Feed",
+          desc: "Displays all processed floor messages, calculated piece-rate earnings, and a direct shortcut to inspect the matching order.",
+        },
+        "opp-skills": {
+          title: "Specialists Needed",
+          desc: "Calculates daily output and UZS losses from unfilled factory roles, and drafts a ready-to-post vacancy in one click.",
+        },
+        "opp-export": {
+          title: "Buyer Outreach & PDF Passport",
+          desc: "Generates a 1-page Factory Passport PDF and an English buyer outreach letter built strictly from live SQLite figures.",
+        },
+        "opp-grants": {
+          title: "Grants & Application Drafts",
+          desc: "Lists sample assistance programs matched to your factory profile and drafts a grounded application rationale in one click.",
+        },
       },
     },
   },

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Loader2, RefreshCw, Sparkles, Users } from "lucide-react";
 import { useLanguage } from "../../../context/LanguageContext";
+import { useTour } from "../../../context/TourContext";
 import { fmtNum } from "../../textile/i18n";
 import type { ToastNotice } from "../../textile/types";
 import { fetchSkillsGap, generateJobPost } from "../api";
@@ -13,6 +14,7 @@ interface SkillsGapCardProps {
 
 export function SkillsGapCard({ onNotice }: SkillsGapCardProps): React.JSX.Element {
   const { lang, t } = useLanguage();
+  const { getTourCardClass } = useTour();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
   const [data, setData] = useState<SkillsGapData | null>(null);
@@ -52,7 +54,12 @@ export function SkillsGapCard({ onNotice }: SkillsGapCardProps): React.JSX.Eleme
   }
 
   return (
-    <section className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
+    <section
+      data-tour="opp-skills"
+      className={`bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
+        "opp-skills"
+      )}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
         <div className="flex items-start gap-3">
           <span

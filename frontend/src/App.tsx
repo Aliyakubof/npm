@@ -3,13 +3,16 @@ import {
   AlertCircle,
   CheckCircle2,
   FileText,
+  HelpCircle,
   Loader2,
   LogOut,
   Presentation,
   RefreshCw,
   Send,
 } from "lucide-react";
+import { TourOverlay } from "./components/tour/TourOverlay";
 import { useLanguage } from "./context/LanguageContext";
+import { useTour } from "./context/TourContext";
 import { fetchAuthMe, logoutManager } from "./features/auth/api";
 import { LoginView } from "./features/auth/components/LoginView";
 import type { AuthStatus, AuthViewState } from "./features/auth/types";
@@ -57,6 +60,12 @@ function readInitialUrlState(): { tab: SimpleTab; orderId: string } {
 
 export function App(): React.JSX.Element {
   const { lang, setLang, t, tr } = useLanguage();
+  const {
+    isOpen: tourOpen,
+    startIfFirstVisit,
+    replayTour,
+    resetActiveSession,
+  } = useTour();
   const initialUrl = readInitialUrlState();
   const [authState, setAuthState] = useState<AuthViewState>({ kind: "loading" });
   const [tab, setTab] = useState<SimpleTab>(initialUrl.tab);
@@ -149,6 +158,19 @@ export function App(): React.JSX.Element {
       void initLoad();
     }
   }, [authState.kind]);
+
+  const dashboardReady =
+    viewState.kind === "ready" || viewState.kind === "busy";
+
+  useEffect(() => {
+    if (authState.kind !== "authenticated") {
+      return;
+    }
+    if (tab !== "opportunities" && !dashboardReady) {
+      return;
+    }
+    startIfFirstVisit(tab);
+  }, [authState.kind, tab, dashboardReady, startIfFirstVisit]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -250,6 +272,14 @@ export function App(): React.JSX.Element {
     }
   }
 
+  function handleSelectTab(nextTab: SimpleTab): void {
+    if (nextTab === tab) {
+      return;
+    }
+    resetActiveSession();
+    setTab(nextTab);
+  }
+
   function handleAuthenticated(next: AuthStatus): void {
     if (next.authenticated && next.user) {
       setAuthState({ kind: "authenticated", status: next, user: next.user });
@@ -259,6 +289,7 @@ export function App(): React.JSX.Element {
   async function handleLogout(): Promise<void> {
     try {
       const next = await logoutManager();
+      resetActiveSession();
       setAuthState({ kind: "unauthenticated", status: next });
       setViewState({ kind: "loading" });
     } catch (err) {
@@ -320,7 +351,7 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               aria-current={tab === "control" ? "page" : undefined}
-              onClick={() => setTab("control")}
+              onClick={() => handleSelectTab("control")}
               className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "control"
                 ? "bg-[#10B981] text-white shadow-xs"
                 : "text-[#475569] hover:text-[#0F172A]"
@@ -331,7 +362,7 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               aria-current={tab === "floor" ? "page" : undefined}
-              onClick={() => setTab("floor")}
+              onClick={() => handleSelectTab("floor")}
               className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${tab === "floor"
                 ? "bg-[#10B981] text-white shadow-xs"
                 : "text-[#475569] hover:text-[#0F172A]"
@@ -350,7 +381,7 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               aria-current={tab === "opportunities" ? "page" : undefined}
-              onClick={() => setTab("opportunities")}
+              onClick={() => handleSelectTab("opportunities")}
               className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "opportunities"
                 ? "bg-[#10B981] text-white shadow-xs"
                 : "text-[#475569] hover:text-[#0F172A]"
@@ -401,6 +432,17 @@ export function App(): React.JSX.Element {
 
             <button
               type="button"
+              onClick={() => replayTour(tab)}
+              title={t.tour.aboutTooltip}
+              aria-label={t.tour.aboutTooltip}
+              className="border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] hover:border-[#10B981] text-[#0F172A] px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150"
+            >
+              <HelpCircle aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
+              <span className="hidden md:inline">{t.tour.aboutLabel}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => void handleLogout()}
               title={t.auth.logoutBtn}
               aria-label={t.auth.logoutBtn}
@@ -417,7 +459,9 @@ export function App(): React.JSX.Element {
       <main
         id="asosiy-qism"
         tabIndex={-1}
-        className="flex-1 w-full max-w-7xl mx-auto px-6 py-6 scroll-mt-20 outline-none"
+        className={`flex-1 w-full max-w-7xl mx-auto px-6 py-6 scroll-mt-20 outline-none transition-[padding] duration-300 ${
+          tourOpen ? "pb-32" : ""
+        }`}
       >
         {tab === "opportunities" && <OpportunitiesView onNotice={pushToast} />}
 
@@ -529,6 +573,8 @@ export function App(): React.JSX.Element {
           <span>{toast.text}</span>
         </div>
       )}
+
+      <TourOverlay />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { useLanguage } from "../../../../context/LanguageContext";
+import { useTour } from "../../../../context/TourContext";
 import { applyWhatIfDecision, runWhatIfSimulation } from "../../api";
 import { fmtNum } from "../../i18n";
 import type {
@@ -43,6 +44,7 @@ export function HomeView({
   onNotice,
 }: HomeViewProps): React.JSX.Element {
   const { t, tr } = useLanguage();
+  const { activeStepId, getTourCardClass } = useTour();
   const [onlyRisky, setOnlyRisky] = useState<boolean>(false);
   const [simLoading, setSimLoading] = useState<boolean>(false);
   const [applying, setApplying] = useState<boolean>(false);
@@ -203,12 +205,20 @@ export function HomeView({
       ? data.aiTopScenarios
       : []);
 
+  const workspaceTourActive =
+    activeStepId === "control-orders" || activeStepId === "control-inspector";
+
   return (
     <div className="space-y-5">
       {/* 1. Three Separate White KPI Cards */}
       <section
+        data-tour="control-kpi"
         aria-label={t.kpi.riskyOrders}
-        className="grid grid-cols-1 md:grid-cols-3 gap-4"
+        className={`grid grid-cols-1 md:grid-cols-3 gap-4 ${
+          activeStepId === "control-kpi"
+            ? "tour-card-transition tour-card-active bg-[#F6F8FB] p-2.5 -m-2.5 rounded-2xl"
+            : "tour-card-transition"
+        }`}
       >
         <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-medium text-[#475569]">
@@ -247,7 +257,12 @@ export function HomeView({
 
       {/* 2. Priority Alert Row */}
       {topAlert && (
-        <section className="bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <section
+          data-tour="control-alert"
+          className={`bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 ${getTourCardClass(
+            "control-alert"
+          )}`}
+        >
           <p className="text-[14px] text-[#0F172A] leading-relaxed flex-1 min-w-0">
             <span className="text-[#B91C1C] font-semibold mr-1.5">{t.alert.prefix}</span>
             {tr(topAlert.messageUz)}
@@ -263,10 +278,19 @@ export function HomeView({
       )}
 
       {/* 3. Unified Master-Detail Workspace Sheet */}
-      <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0] items-start">
+      <section
+        className={`bg-white border border-[#E2E8F0] rounded-xl shadow-xs grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0] items-start ${
+          workspaceTourActive ? "overflow-visible" : "overflow-hidden"
+        }`}
+      >
         {/* Left: Clean Orders Ledger */}
-        <div className="lg:col-span-5">
-          <div className="px-5 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-[#F8FAFC]">
+        <div
+          data-tour="control-orders"
+          className={`lg:col-span-5 bg-white rounded-t-xl lg:rounded-tr-none lg:rounded-l-xl ${getTourCardClass(
+            "control-orders"
+          )}`}
+        >
+          <div className="px-5 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-[#F8FAFC] rounded-t-xl lg:rounded-tr-none lg:rounded-tl-xl">
             <h2 className="text-sm font-bold text-[#0F172A]">{t.orders.title}</h2>
             <div className="flex items-center gap-1 text-xs">
               <button
@@ -367,9 +391,12 @@ export function HomeView({
         {/* Right: Order Decision Inspector */}
         {selectedOrder && (
           <div
+            data-tour="control-inspector"
             ref={panelRef}
             key={selectedOrder.id}
-            className="lg:col-span-7 p-5 sm:p-6 space-y-5 scroll-mt-20 animate-panel-swap"
+            className={`lg:col-span-7 bg-white rounded-b-xl lg:rounded-bl-none lg:rounded-r-xl p-5 sm:p-6 space-y-5 scroll-mt-20 animate-panel-swap ${getTourCardClass(
+              "control-inspector"
+            )}`}
           >
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
               <div className="min-w-0">
@@ -520,7 +547,14 @@ export function HomeView({
       </section>
 
       {/* 4. Three Separate Bottom Operational Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <section
+        data-tour="control-bottom"
+        className={`grid grid-cols-1 md:grid-cols-3 gap-4 ${
+          activeStepId === "control-bottom"
+            ? "tour-card-transition tour-card-active bg-[#F6F8FB] p-2.5 -m-2.5 rounded-2xl"
+            : "tour-card-transition"
+        }`}
+      >
         <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs space-y-2.5">
           <h3 className="text-xs font-bold text-[#475569]">{t.bottom.staffTitle}</h3>
           <div className="space-y-1.5">

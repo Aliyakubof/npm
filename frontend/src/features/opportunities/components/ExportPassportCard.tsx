@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, FileDown, Globe, Loader2, RefreshCw } from "lucide-react";
 import { useLanguage } from "../../../context/LanguageContext";
+import { useTour } from "../../../context/TourContext";
 import { fmtNum } from "../../textile/i18n";
 import type { ToastNotice } from "../../textile/types";
 import { downloadFactoryPassport, fetchBuyerBrief } from "../api";
@@ -13,6 +14,7 @@ interface ExportPassportCardProps {
 
 export function ExportPassportCard({ onNotice }: ExportPassportCardProps): React.JSX.Element {
   const { lang, t } = useLanguage();
+  const { getTourCardClass } = useTour();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
   const [brief, setBrief] = useState<BuyerBriefData | null>(null);
@@ -55,7 +57,12 @@ export function ExportPassportCard({ onNotice }: ExportPassportCardProps): React
   }
 
   return (
-    <section className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
+    <section
+      data-tour="opp-export"
+      className={`bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
+        "opp-export"
+      )}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
         <div className="flex items-start gap-3">
           <span

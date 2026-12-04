@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
 import { LanguageProvider } from "./context/LanguageContext";
+import { TourProvider } from "./context/TourContext";
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {
@@ -12,7 +13,9 @@ if (!rootEl) {
 createRoot(rootEl).render(
   <StrictMode>
     <LanguageProvider>
-      <App />
+      <TourProvider>
+        <App />
+      </TourProvider>
     </LanguageProvider>
   </StrictMode>
 );

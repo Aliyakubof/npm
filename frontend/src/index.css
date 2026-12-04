@@ -138,12 +138,44 @@
   }
 }
 
+@keyframes tourStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-toast-in {
   animation: toastIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-panel-swap {
   animation: panelFade 200ms ease-out both;
+}
+
+.animate-tour-step {
+  animation: tourStepIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Uses CSS individual scale property so it never collides with transform animations */
+.tour-card-transition {
+  transition: scale 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease;
+}
+
+.tour-card-active {
+  position: relative;
+  z-index: 50;
+  scale: 1.015;
+  box-shadow:
+    0 0 0 2px #10b981,
+    0 24px 48px -12px rgba(15, 23, 42, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {
