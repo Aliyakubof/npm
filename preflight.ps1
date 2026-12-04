@@ -18,16 +18,21 @@ function Report-Check {
     if ($Status -eq "FAIL") { $script:failures++ }
 }
 
-Write-Host "`n=== TEKSTIL AI OPERATSION KOPILOT - PREFLIGHT CHECK ===`n" -ForegroundColor Cyan
+Write-Host "`n=== TEKSTIL YORDAMCHI - PRODUCTION PREFLIGHT ===`n" -ForegroundColor Cyan
 
-# 1. .env & Gemini config
+# 1. .env & Auth config
 $envPath = Join-Path $root ".env"
 if (Test-Path $envPath) {
     $envText = Get-Content $envPath -Raw
+    if ($envText -match "ADMIN_USERNAME=\S+" -and $envText -match "ADMIN_PASSWORD=\S+") {
+        Report-Check ".env + ADMIN auth" "PASS" "Manager login credentials configured"
+    } else {
+        Report-Check ".env + ADMIN auth" "FAIL" "ADMIN_USERNAME or ADMIN_PASSWORD missing in .env"
+    }
     if ($envText -match "GEMINI_API_KEY=\S+") {
         Report-Check ".env + GEMINI_API_KEY" "PASS" "LIVE + DEMO_FALLBACK=1 ready"
     } else {
-        Report-Check ".env + GEMINI_API_KEY" "WARN" "Running in offline deterministic mode"
+        Report-Check ".env + GEMINI_API_KEY" "WARN" "Running in deterministic offline mode"
     }
 } else {
     Report-Check ".env file" "FAIL" "Missing .env (run: Copy-Item .env.example .env)"
@@ -51,36 +56,44 @@ try {
         Report-Check "Backend pytest suite" "FAIL" "pytest failed"
     }
 
-    # 4. Seed & artifacts sanity check
+    # 4. Real DB init & artifacts sanity check
     $seedOut = & $py -m app.seed
     if ($LASTEXITCODE -eq 0) {
-        Report-Check "Deterministic DB seed" "PASS" ($seedOut -join " ")
+        Report-Check "Real DB initialization" "PASS" ($seedOut -join " ")
     } else {
-        Report-Check "Deterministic DB seed" "FAIL" "seed failed"
+        Report-Check "Real DB initialization" "FAIL" "app.seed failed"
     }
 
     $artOut = & $py -c "from app.features.textile.service import export_pitch_deck, export_pdf_report; d = export_pitch_deck(); p = export_pdf_report(); print('PPTX=' + str(d.item_count) + ' slides, PDF=' + str(p.item_count) + ' pages')"
     if ($LASTEXITCODE -eq 0) {
-        Report-Check "10-Slide PPTX & PDF export" "PASS" ($artOut -join " ")
+        Report-Check "PPTX & PDF export" "PASS" ($artOut -join " ")
     } else {
-        Report-Check "10-Slide PPTX & PDF export" "FAIL" "artifact export failed"
+        Report-Check "PPTX & PDF export" "FAIL" "artifact export failed"
     }
 } finally {
     Pop-Location
 }
 
-# 5. Frontend build check (advisory if Dev 2 hasn't built dist yet)
+# 5. Frontend build & cloudflared check
 $distHtml = Join-Path $root "frontend\dist\index.html"
 if (Test-Path $distHtml) {
     Report-Check "Frontend production bundle" "PASS" "frontend/dist/index.html present (1-port ready)"
 } else {
-    Report-Check "Frontend production bundle" "WARN" "Not built yet (Dev 2 runs: cd frontend; bun run build)"
+    Report-Check "Frontend production bundle" "WARN" "Not built yet (run: cd frontend; bun run build)"
+}
+
+$cf = Get-Command cloudflared -ErrorAction SilentlyContinue
+$cfWinget = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\cloudflared.exe"
+if ($cf -or (Test-Path "C:\Program Files (x86)\cloudflared\cloudflared.exe") -or (Test-Path "C:\Program Files\cloudflared\cloudflared.exe") -or (Test-Path $cfWinget)) {
+    Report-Check "Cloudflare Tunnel CLI" "PASS" "cloudflared installed"
+} else {
+    Report-Check "Cloudflare Tunnel CLI" "WARN" "Install via: winget install --id Cloudflare.cloudflared"
 }
 
 Write-Host ""
 if ($failures -gt 0) {
-    Write-Host "PREFLIGHT FAILED ($failures failure(s)). Fix before demo!" -ForegroundColor Red
+    Write-Host "PREFLIGHT FAILED ($failures failure(s))." -ForegroundColor Red
     exit 1
 }
-Write-Host "PREFLIGHT READY FOR DEMO!" -ForegroundColor Green
+Write-Host "PREFLIGHT READY FOR PRODUCTION!" -ForegroundColor Green
 exit 0

@@ -13,20 +13,112 @@ AnomalyType = Literal[
     "PACKING_BOTTLENECK",
     "MATERIAL_BLOCKER",
 ]
-SkillCode = Literal["overlock", "raspashivka", "bichuvchi", "dazmolchi"]
 InputChannel = Literal["telegram_voice", "telegram_text", "ledger_photo"]
 SourceMode = Literal["live-api", "local-cache", "deterministic-fallback"]
 ScenarioId = Literal["OVERTIME", "REALLOCATE", "SUBCONTRACT"]
 
 
+class FactorySettings(BaseModel):
+    """Real factory configuration and weekly cashflow baseline stored in SQLite."""
+
+    factory_name: str = Field(..., min_length=2, max_length=120)
+    currency_rate_uzs: int = Field(..., ge=1000, le=100_000)
+    starting_cash_usd: float = Field(default=0.0, ge=0.0, le=10_000_000.0)
+    weekly_payroll_ops_usd: float = Field(default=0.0, ge=0.0, le=1_000_000.0)
+
+
+class FactorySettingsUpdateRequest(BaseModel):
+    """Update factory identity, exchange rate, or weekly cashflow baseline."""
+
+    factory_name: str = Field(..., min_length=2, max_length=120)
+    currency_rate_uzs: int = Field(..., ge=1000, le=100_000)
+    starting_cash_usd: float = Field(default=0.0, ge=0.0, le=10_000_000.0)
+    weekly_payroll_ops_usd: float = Field(default=0.0, ge=0.0, le=1_000_000.0)
+
+
+class OrderCreateRequest(BaseModel):
+    """Create a real production order."""
+
+    order_id: str = Field(..., min_length=2, max_length=48)
+    client_name: str = Field(..., min_length=1, max_length=120)
+    product_name: str = Field(..., min_length=1, max_length=120)
+    business_model: BusinessModel = "FOB"
+    line_id: str = Field(..., min_length=1, max_length=48)
+    total_qty: int = Field(..., ge=1, le=500_000)
+    cut_qty: int = Field(default=0, ge=0, le=500_000)
+    sewn_qty: int = Field(default=0, ge=0, le=500_000)
+    qc_passed_qty: int = Field(default=0, ge=0, le=500_000)
+    defect_qty: int = Field(default=0, ge=0, le=100_000)
+    packed_qty: int = Field(default=0, ge=0, le=500_000)
+    smv_minutes: float = Field(default=10.0, ge=0.5, le=240.0)
+    assigned_workers: int = Field(default=10, ge=1, le=500)
+    present_workers: int = Field(default=10, ge=0, le=500)
+    absent_overlock: int = Field(default=0, ge=0, le=100)
+    absent_raspashivka: int = Field(default=0, ge=0, le=100)
+    deadline_days: int = Field(default=7, ge=1, le=365)
+    order_value_usd: float = Field(default=0.0, ge=0.0, le=10_000_000.0)
+    daily_penalty_pct: float = Field(default=1.0, ge=0.0, le=25.0)
+    payment_due_days: int = Field(default=14, ge=1, le=180)
+    piece_rate_uzs: int = Field(default=5000, ge=0, le=1_000_000)
+    blocker_reason: str = Field(default="", max_length=240)
+
+
+class OrderUpdateRequest(BaseModel):
+    """Partial update for an existing production order."""
+
+    client_name: str | None = Field(default=None, min_length=1, max_length=120)
+    product_name: str | None = Field(default=None, min_length=1, max_length=120)
+    business_model: BusinessModel | None = None
+    line_id: str | None = Field(default=None, min_length=1, max_length=48)
+    total_qty: int | None = Field(default=None, ge=1, le=500_000)
+    cut_qty: int | None = Field(default=None, ge=0, le=500_000)
+    sewn_qty: int | None = Field(default=None, ge=0, le=500_000)
+    qc_passed_qty: int | None = Field(default=None, ge=0, le=500_000)
+    defect_qty: int | None = Field(default=None, ge=0, le=100_000)
+    packed_qty: int | None = Field(default=None, ge=0, le=500_000)
+    smv_minutes: float | None = Field(default=None, ge=0.5, le=240.0)
+    assigned_workers: int | None = Field(default=None, ge=1, le=500)
+    present_workers: int | None = Field(default=None, ge=0, le=500)
+    absent_overlock: int | None = Field(default=None, ge=0, le=100)
+    absent_raspashivka: int | None = Field(default=None, ge=0, le=100)
+    deadline_days: int | None = Field(default=None, ge=1, le=365)
+    order_value_usd: float | None = Field(default=None, ge=0.0, le=10_000_000.0)
+    daily_penalty_pct: float | None = Field(default=None, ge=0.0, le=25.0)
+    payment_due_days: int | None = Field(default=None, ge=1, le=180)
+    piece_rate_uzs: int | None = Field(default=None, ge=0, le=1_000_000)
+    blocker_reason: str | None = Field(default=None, max_length=240)
+
+
+class SkillUpsertRequest(BaseModel):
+    """Create or update a real factory operator skill count."""
+
+    skill_code: str = Field(..., min_length=2, max_length=40)
+    skill_label_uz: str = Field(..., min_length=2, max_length=100)
+    required_count: int = Field(..., ge=1, le=1000)
+    present_count: int = Field(..., ge=0, le=1000)
+    daily_wage_usd: float = Field(default=0.0, ge=0.0, le=1000.0)
+
+
+class SubcontractorCreateRequest(BaseModel):
+    """Add a verified partner workshop."""
+
+    partner_id: str | None = Field(default=None, max_length=48)
+    name: str = Field(..., min_length=2, max_length=120)
+    district: str = Field(default="", max_length=100)
+    specialty: str = Field(default="", max_length=120)
+    free_daily_capacity_qty: int = Field(default=0, ge=0, le=50_000)
+    quality_score_aql: str = Field(default="", max_length=60)
+    cost_per_unit_usd: float = Field(default=0.0, ge=0.0, le=1000.0)
+
+
 class SimulationRequest(BaseModel):
     """What-If operational intervention parameters for an order."""
 
-    order_id: str = Field(..., min_length=3, max_length=32)
-    extra_overlock: int = Field(default=0, ge=0, le=10)
-    extra_raspashivka: int = Field(default=0, ge=0, le=8)
+    order_id: str = Field(..., min_length=1, max_length=48)
+    extra_overlock: int = Field(default=0, ge=0, le=25)
+    extra_raspashivka: int = Field(default=0, ge=0, le=25)
     overtime_hours: float = Field(default=0.0, ge=0.0, le=6.0)
-    subcontract_qty: int = Field(default=0, ge=0, le=3000)
+    subcontract_qty: int = Field(default=0, ge=0, le=10_000)
     resolve_blocker: bool = Field(default=False)
 
 
@@ -59,7 +151,7 @@ class BalanceAlert(BaseModel):
 class SkillLoadItem(BaseModel):
     """Factory-wide skilled operator availability and load."""
 
-    skill_code: SkillCode
+    skill_code: str
     skill_label_uz: str
     required_count: int = Field(..., ge=1)
     present_count: int = Field(..., ge=0)
@@ -69,7 +161,7 @@ class SkillLoadItem(BaseModel):
 
 
 class CashflowWeekBucket(BaseModel):
-    """Weekly bucket inside the 30-day Money-at-Risk & 15-day payroll cashflow radar."""
+    """Weekly bucket inside the 30-day Money-at-Risk & payroll cashflow radar."""
 
     week_label: str
     planned_inflow_usd: float
@@ -120,7 +212,7 @@ class OrderSummary(BaseModel):
 
 
 class SubcontractorPartner(BaseModel):
-    """Cluster-approved closed-network subcontractor workshop (Stage 2 scaling model)."""
+    """Cluster-approved partner workshop stored in SQLite."""
 
     partner_id: str
     name: str
@@ -132,23 +224,11 @@ class SubcontractorPartner(BaseModel):
     verified_by_cluster: bool = True
 
 
-class DemoPreset(BaseModel):
-    """1-click Brigadir Simulator scenario preset for stage demos."""
-
-    preset_id: str
-    badge: str
-    title_uz: str
-    channel: InputChannel
-    sender_name: str
-    message_text: str
-    expected_highlight_uz: str
-
-
 class ParsedBrigadirReport(BaseModel):
     """Structured production update extracted from noisy voice/text/photo input."""
 
-    order_id: str = Field(..., min_length=3, max_length=32)
-    line_id: str = Field(..., min_length=1, max_length=32)
+    order_id: str = Field(..., min_length=1, max_length=48)
+    line_id: str = Field(..., min_length=1, max_length=48)
     cut_delta_qty: int = Field(default=0, ge=0, le=5000)
     sewn_delta_qty: int = Field(default=0, ge=0, le=5000)
     qc_passed_delta_qty: int = Field(default=0, ge=0, le=5000)
@@ -174,9 +254,10 @@ class ParsedBrigadirReport(BaseModel):
 class IngestRequest(BaseModel):
     """Brigadir shift report via Telegram voice transcript, short text, or ledger photo."""
 
-    sender_name: str = Field(default="Brigadir Akmal (3-patok)", min_length=2, max_length=80)
-    channel: InputChannel = "telegram_voice"
+    sender_name: str = Field(default="Brigadir", min_length=2, max_length=80)
+    channel: InputChannel = "telegram_text"
     message_text: str = Field(default="", max_length=2000)
+    order_id_hint: str | None = Field(default=None, max_length=48)
     image_base64: str | None = Field(default=None, max_length=7_500_000)
     image_mime_type: Literal["image/png", "image/jpeg", "image/webp"] | None = None
     audio_base64: str | None = Field(default=None, max_length=7_500_000)
@@ -245,10 +326,13 @@ class RuntimeTelemetry(BaseModel):
 
 
 class DashboardResponse(BaseModel):
-    """Complete director operational dashboard payload."""
+    """Complete director operational dashboard payload built solely from real SQLite data."""
 
     factory_name: str
     currency_rate_uzs: int
+    settings: FactorySettings
+    data_version: int
+    public_url: str | None = None
     kpi: DashboardKpi
     orders: list[OrderSummary]
     balance_alerts: list[BalanceAlert]
@@ -257,7 +341,6 @@ class DashboardResponse(BaseModel):
     recent_reports: list[StoredReportItem]
     subcontractors: list[SubcontractorPartner]
     ai_top_scenarios: list[ActionScenario]
-    presets: list[DemoPreset]
     runtime: RuntimeTelemetry
 
 
@@ -328,7 +411,7 @@ class TelegramSyncResponse(BaseModel):
 
 
 class TextileArtifactResponse(BaseModel):
-    """Metadata returned when exporting a 10-slide pitch deck or executive PDF report."""
+    """Metadata returned when exporting a pitch deck or executive PDF report."""
 
     file_path: str
     download_url: str

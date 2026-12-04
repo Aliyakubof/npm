@@ -28,6 +28,11 @@ class Settings:
     gemini_model: str = "gemini-4-hydrogen"
     demo_fallback: bool = True
     ai_timeout_seconds: float = 6.0
+    admin_username: str = ""
+    admin_password: str = ""
+    admin_display_name: str = "Rahbar"
+    default_factory_name: str = "Tikuv Fabrikasi"
+    telegram_webhook_secret: str = ""
 
 
 def get_settings() -> Settings:
@@ -55,4 +60,9 @@ def get_settings() -> Settings:
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen",
         demo_fallback=os.getenv("DEMO_FALLBACK", "1") == "1",
         ai_timeout_seconds=float(os.getenv("AI_TIMEOUT_SECONDS", "6.0")),
+        admin_username=os.getenv("ADMIN_USERNAME", "").strip(),
+        admin_password=os.getenv("ADMIN_PASSWORD", "").strip(),
+        admin_display_name=os.getenv("ADMIN_DISPLAY_NAME", "Rahbar").strip() or "Rahbar",
+        default_factory_name=os.getenv("FACTORY_NAME", "Tikuv Fabrikasi").strip() or "Tikuv Fabrikasi",
+        telegram_webhook_secret=os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip(),
     )

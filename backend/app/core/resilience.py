@@ -5,7 +5,7 @@ import json
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 from google.genai.errors import APIError
@@ -46,6 +46,8 @@ logger = get_logger("hackathon.resilience")
 class DeterministicResilienceEngine:
     """Guarantees zero demo failures via content-hash cache and deterministic fallback."""
 
+    _MEM_CACHE: ClassVar[dict[str, tuple[int, dict[str, Any]]]] = {}
+
     def __init__(self, cache_path: Path | None = None) -> None:
         self._settings = get_settings()
         self._cache_path = cache_path or self._settings.cache_path
@@ -53,18 +55,35 @@ class DeterministicResilienceEngine:
     def _read_cache(self) -> dict[str, Any]:
         if not self._cache_path.exists():
             return {}
+        cache_key = str(self._cache_path.resolve())
         try:
-            return json.loads(self._cache_path.read_text(encoding="utf-8"))
+            mtime_ns = self._cache_path.stat().st_mtime_ns
+            cached_entry = self._MEM_CACHE.get(cache_key)
+            if cached_entry is not None and cached_entry[0] == mtime_ns:
+                return dict(cached_entry[1])
+            data = json.loads(self._cache_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                self._MEM_CACHE[cache_key] = (mtime_ns, data)
+                return dict(data)
+            return {}
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("Failed to read AI cache file", extra={"extra_fields": {"error": str(exc)}})
             return {}
 
     def _write_cache(self, cache: dict[str, Any]) -> None:
         self._cache_path.parent.mkdir(parents=True, exist_ok=True)
-        self._cache_path.write_text(
+        tmp_path = self._cache_path.with_suffix(".tmp")
+        tmp_path.write_text(
             json.dumps(cache, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+        tmp_path.replace(self._cache_path)
+        cache_key = str(self._cache_path.resolve())
+        try:
+            mtime_ns = self._cache_path.stat().st_mtime_ns
+            self._MEM_CACHE[cache_key] = (mtime_ns, dict(cache))
+        except OSError:
+            pass
 
     @staticmethod
     def compute_key(namespace: str, payload: str) -> str:

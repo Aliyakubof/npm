@@ -3,7 +3,6 @@ import type {
   BalanceAlertItem,
   CashflowWeek,
   DashboardData,
-  DemoPreset,
   ParsedReport,
   SimulationResult,
   SkillLoadItem,
@@ -17,6 +16,14 @@ import type {
 export interface RawDashboardResponse {
   factory_name: string;
   currency_rate_uzs: number;
+  settings: {
+    factory_name: string;
+    currency_rate_uzs: number;
+    starting_cash_usd: number;
+    weekly_payroll_ops_usd: number;
+  };
+  data_version: number;
+  public_url?: string | null;
   kpi: {
     total_orders: number;
     red_count: number;
@@ -147,15 +154,6 @@ export interface RawDashboardResponse {
       resolve_blocker: boolean;
     };
   }>;
-  presets: Array<{
-    preset_id: string;
-    badge: string;
-    title_uz: string;
-    channel: "telegram_voice" | "telegram_text" | "ledger_photo";
-    sender_name: string;
-    message_text: string;
-    expected_highlight_uz: string;
-  }>;
   runtime: {
     gemini_model: string;
     live_api_configured: boolean;
@@ -210,6 +208,13 @@ export interface RawTelegramStatus {
   hint_uz: string;
 }
 
+export interface RawTelegramSyncResponse {
+  processed_count: number;
+  reports_ingested: number[];
+  reply_sent_count: number;
+  status_note_uz: string;
+}
+
 function mapScenarios(raw: RawDashboardResponse["ai_top_scenarios"]): ActionScenario[] {
   return raw.map((s) => ({
     scenarioId: s.scenario_id,
@@ -235,13 +240,6 @@ function mapCashflow(raw: RawDashboardResponse["cashflow_30d"]): CashflowWeek[] 
     payrollEventUzsMln: c.payroll_event_uzs_mln,
     isCashGap: c.is_cash_gap,
   }));
-}
-
-export interface RawTelegramSyncResponse {
-  processed_count: number;
-  reports_ingested: number[];
-  reply_sent_count: number;
-  status_note_uz: string;
 }
 
 export function adaptParsedReport(
@@ -347,19 +345,17 @@ export function adaptDashboard(raw: RawDashboardResponse): DashboardData {
     verifiedByCluster: p.verified_by_cluster,
   }));
 
-  const presets: DemoPreset[] = raw.presets.map((pr) => ({
-    presetId: pr.preset_id,
-    badge: pr.badge,
-    titleUz: pr.title_uz,
-    channel: pr.channel,
-    senderName: pr.sender_name,
-    messageText: pr.message_text,
-    expectedHighlightUz: pr.expected_highlight_uz,
-  }));
-
   return {
     factoryName: raw.factory_name,
     currencyRateUzs: raw.currency_rate_uzs,
+    settings: {
+      factoryName: raw.settings.factory_name,
+      currencyRateUzs: raw.settings.currency_rate_uzs,
+      startingCashUsd: raw.settings.starting_cash_usd,
+      weeklyPayrollOpsUsd: raw.settings.weekly_payroll_ops_usd,
+    },
+    dataVersion: raw.data_version,
+    publicUrl: raw.public_url ?? null,
     kpi: {
       totalOrders: raw.kpi.total_orders,
       redCount: raw.kpi.red_count,
@@ -378,7 +374,6 @@ export function adaptDashboard(raw: RawDashboardResponse): DashboardData {
     recentReports,
     subcontractors,
     aiTopScenarios: mapScenarios(raw.ai_top_scenarios),
-    presets,
     runtime: {
       geminiModel: raw.runtime.gemini_model,
       liveApiConfigured: raw.runtime.live_api_configured,

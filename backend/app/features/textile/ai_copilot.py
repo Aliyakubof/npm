@@ -41,9 +41,11 @@ def _strip_emojis(text: str) -> str:
     cleaned = _EMOJI_RE.sub("", text)
     return re.sub(r"[ \t]{2,}", " ", cleaned).strip()
 
+
 JARGON_KEYWORDS = (
     "patok",
     "liniya",
+    "seh",
     "overlok",
     "raspashivka",
     "kroy",
@@ -111,32 +113,49 @@ def _extract_number_near(text: str, patterns: tuple[str, ...]) -> int:
     return 0
 
 
+def _match_real_order(
+    req: IngestRequest,
+    text: str,
+    lower: str,
+    orders_by_id: dict[str, dict[str, Any]],
+) -> tuple[dict[str, Any] | None, str]:
+    if req.order_id_hint:
+        hint_clean = req.order_id_hint.strip().lower()
+        for oid, row in orders_by_id.items():
+            if oid.lower() == hint_clean:
+                return row, str(row["line_id"])
+
+    for oid in sorted(orders_by_id.keys(), key=len, reverse=True):
+        if oid.lower() in lower:
+            row = orders_by_id[oid]
+            return row, str(row["line_id"])
+
+    line_match = re.search(r"(\d+\s*-\s*(?:patok|liniya|seh))", lower)
+    detected_line = line_match.group(1).replace(" ", "") if line_match else ""
+    if detected_line:
+        for row in orders_by_id.values():
+            if str(row["line_id"]).strip().lower() == detected_line:
+                return row, str(row["line_id"])
+
+    for row in orders_by_id.values():
+        row_line = str(row["line_id"]).strip().lower()
+        if row_line and row_line in lower:
+            return row, str(row["line_id"])
+
+    return None, detected_line or "Seh"
+
+
 def _deterministic_parse_report(
     req: IngestRequest,
     orders_by_id: dict[str, dict[str, Any]],
 ) -> dict[str, Any]:
-    """Offline/fallback Namangan Uzbek+Russian textile jargon parser."""
-    text = req.message_text.strip()
+    """Offline/fallback Uzbek+Russian textile jargon parser operating strictly on real inputs."""
+    text = _strip_emojis(req.message_text.strip())
     lower = text.lower()
 
-    # Detect order_id
-    order_match = re.search(r"(NMN-\d{4})", text, flags=re.IGNORECASE)
-    order_id = order_match.group(1).upper() if order_match else "NMN-2401"
-    if order_id not in orders_by_id:
-        if "xudi" in lower or "hoodie" in lower or "zamok" in lower or "2-liniya" in lower:
-            order_id = "NMN-2402"
-        elif "kostyum" in lower or "bolalar" in lower or "4-patok" in lower:
-            order_id = "NMN-2403"
-        elif "kardigan" in lower or "5-patok" in lower:
-            order_id = "NMN-2404"
-        elif "futbolka" in lower or "1-liniya" in lower or "daftar" in lower:
-            order_id = "NMN-2405"
-        else:
-            order_id = "NMN-2401"
-
-    order_row = orders_by_id.get(order_id, next(iter(orders_by_id.values())))
-    line_match = re.search(r"(\d+\s*-\s*(?:patok|liniya))", lower)
-    line_id = line_match.group(1).replace(" ", "") if line_match else str(order_row["line_id"])
+    matched_row, matched_line = _match_real_order(req, text, lower, orders_by_id)
+    order_id = str(matched_row["order_id"]) if matched_row is not None else "BIRIKTIRILMAGAN"
+    line_id = matched_line
 
     cut_delta = _extract_number_near(
         text,
@@ -183,13 +202,6 @@ def _deterministic_parse_report(
         (r"(\d{1,2})\s*(?:ta\s+|nafar\s+)?raspashivk[a-z']*\s*(?:kelmadi|yo'q|chiqmadi|yetish)",),
     )
 
-    # Sensible defaults when a pure ledger photo or voice clip is sent offline without text
-    if (req.image_base64 or req.audio_base64) and sewn_delta == 0 and qc_delta == 0:
-        sewn_delta = 380
-        qc_delta = 310
-        defect_delta = 12
-        packed_delta = 290
-
     if sewn_delta > 0 and qc_delta == 0 and "otk" not in lower:
         qc_delta = max(0, sewn_delta - defect_delta)
 
@@ -214,31 +226,33 @@ def _deterministic_parse_report(
     if req.audio_base64 and "ovozli_xabar" not in detected_jargon:
         detected_jargon.append("ovozli_xabar")
 
-    piece_rate = int(order_row.get("piece_rate_uzs", 5_500))
+    piece_rate = int(matched_row.get("piece_rate_uzs", 0)) if matched_row is not None else 0
     piece_earned = max(qc_delta, sewn_delta) * piece_rate
 
     discrepancy_note = ""
     if sewn_delta > qc_delta + defect_delta + 15:
         gap = sewn_delta - (qc_delta + defect_delta)
-        discrepancy_note = f" Diqqat: {gap} ta kiyim hisobda chiqmayapti (yashirin brak yoki qo'shib yozilgan bo'lishi mumkin)!"
+        discrepancy_note = f" Diqqat: {gap} ta kiyim hisobda chiqmayapti."
 
-    piece_earned_fmt = f"{piece_earned:,}".replace(",", " ")
-    summary_uz = (
-        f"{line_id} ({order_id}): {sewn_delta} ta tikildi, shundan {qc_delta} tasi OTKdan o'tdi, "
-        f"{defect_delta} tasi brak. Bugungi ishbay haqi: {piece_earned_fmt} so'm.{discrepancy_note}"
-    )
-
-    if text:
-        transcript_uz = _strip_emojis(text)
-    elif req.audio_base64:
-        transcript_uz = (
-            "3-patok NMN-2401: bugun 380 ta tikildi, OTK 310 ta qabul qildi, "
-            "12 tasi brak, 290 ta qadoqlandi"
+    if sewn_delta > 0 or qc_delta > 0 or defect_delta > 0 or cut_delta > 0 or packed_delta > 0:
+        piece_earned_fmt = f"{piece_earned:,}".replace(",", " ")
+        order_tag = f" ({order_id})" if order_id != "BIRIKTIRILMAGAN" else ""
+        rate_part = f" Ishbay haqi: {piece_earned_fmt} so'm." if piece_earned > 0 else ""
+        summary_uz = (
+            f"{line_id}{order_tag}: {sewn_delta} ta tikildi, {qc_delta} ta OTKdan o'tdi, "
+            f"{defect_delta} ta brak.{rate_part}{discrepancy_note}"
         )
-    elif req.image_base64:
-        transcript_uz = "Daftar rasmi: 380 ta tikildi, OTK 310 ta, 12 ta brak"
+    elif text:
+        order_tag = f" ({order_id})" if order_id != "BIRIKTIRILMAGAN" else ""
+        summary_uz = f"{line_id}{order_tag}: {text[:220]}"
+    elif req.image_base64 or req.audio_base64:
+        summary_uz = (
+            f"{line_id}: fayl saqlandi. Aniq sonlarni ajratish uchun AI ulanishi yoki matn izohi kerak."
+        )
     else:
-        transcript_uz = summary_uz
+        summary_uz = f"{line_id}: hisobot saqlandi."
+
+    transcript_uz = text if text else "[Daftar rasmi yoki ovozli xabar]"
 
     parsed = ParsedBrigadirReport(
         order_id=order_id,
@@ -251,7 +265,7 @@ def _deterministic_parse_report(
         absent_overlock=absent_overlock,
         absent_raspashivka=absent_rasp,
         blocker_reason=blocker_reason,
-        confidence=0.94 if not req.image_base64 else 0.89,
+        confidence=0.94 if not req.image_base64 else 0.85,
         detected_jargon_terms=detected_jargon,
         brigadir_piece_rate_earned_uzs=piece_earned,
         transcript_uz=transcript_uz,
@@ -270,20 +284,24 @@ def _call_gemini_parse(
     has_media = bool(image_bytes or audio_bytes)
     effective_timeout = max(settings.ai_timeout_seconds, 15.0) if has_media else settings.ai_timeout_seconds
     client = _create_genai_client(timeout_seconds=effective_timeout)
+    catalog_block = (
+        orders_catalog_text
+        if orders_catalog_text.strip()
+        else "Hozircha faol buyurtma kiritilmagan (agar buyurtma kodi aniq bo'lmasa order_id='BIRIKTIRILMAGAN' deb yozing)."
+    )
+    hint_note = f"\nTanlangan buyurtma: {req.order_id_hint}" if req.order_id_hint else ""
     prompt = (
-        "Siz Namangandagi tikuv fabrikasi rahbarining oddiy, tushunarli tilda gaplashadigan aqlli yordamchisisiz. "
+        "Siz tikuv fabrikasi rahbarining oddiy, tushunarli tilda gaplashadigan aqlli yordamchisisiz. "
         "Brigadir yuborgan ovozli xabar, Telegram yozuvi yoki smena daftari rasmidan aniq raqamlarni JSON qilib chiqaring.\n"
         "Seh so'zlari: patok/liniya = tikuv qatori, kroy = bichish, peredelka = qayta tikish/brak, "
         "zamok/ribana = furnitura/mato to'sig'i, sdelniy = ishbay pul.\n"
-        f"Mavjud buyurtmalar:\n{orders_catalog_text}\n\n"
+        f"Mavjud buyurtmalar:\n{catalog_block}{hint_note}\n\n"
         f"Kim yubordi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Ovoz yoki daftar rasmi]'}\n"
-        "OVOZ VA MATN QOIDASI:\n"
-        "- Agar ovozli xabar (audio) berilgan bo'lsa, xodim aytgan gaplarni so'zma-so'z lotin o'zbek yozuvida "
-        "`transcript_uz` maydoniga yozing (raqamlar va so'zlarni o'zingizcha qo'shmang).\n"
+        "QOIDALAR:\n"
+        "- Raqam va buyurtma kodlarini o'zingizcha to'qib chiqarmang. Agar xabarda hech qaysi mavjud buyurtma mos kelmasa, `order_id` ni `BIRIKTIRILMAGAN` qilib qoldiring.\n"
+        "- Agar ovozli xabar (audio) berilgan bo'lsa, xodim aytgan gaplarni so'zma-so'z lotin o'zbek yozuvida `transcript_uz` maydoniga yozing.\n"
         "- Agar matn berilgan bo'lsa, o'sha matnni toza ko'rinishda `transcript_uz` ga qo'ying.\n"
-        "MUHIM USLUB QOIDASI: summary_uz va transcript_uz ni rasmiy idoraviy tilda EMAS, oddiy odam tushunadigan jonli "
-        "o'zbek tilida yozing ('nomuvofiqlik', 'qayd etildi', 'tuzilmali' kabi quruq so'zlarni va hech qanday emoji/stikerlarni ISHLATMANG!). "
-        "Agar tikilgan son OTK+brakdan ko'p bo'lsa, sonlarni o'zgartirmang va nechta kiyim chiqmayotganini summary_uz da ochiq ayting."
+        "- `summary_uz` va `transcript_uz` ni oddiy odam tushunadigan jonli o'zbek tilida yozing (emoji/stikerlarni ISHLATMANG!)."
     )
 
     if settings.gemini_use_vertexai:
@@ -342,10 +360,14 @@ def parse_brigadir_report(
         for o in orders_by_id.values()
     ]
     catalog_text = "\n".join(catalog_lines)
+    catalog_sig = ",".join(sorted(orders_by_id.keys()))
 
     settings = get_settings()
     engine = DeterministicResilienceEngine()
-    cache_payload = f"{req.channel}:{req.sender_name}:{req.message_text.strip()}:{img_hash}:{aud_hash}"
+    cache_payload = (
+        f"{req.channel}:{req.sender_name}:{req.order_id_hint or ''}:"
+        f"{req.message_text.strip()}:{img_hash}:{aud_hash}:{catalog_sig}"
+    )
 
     raw_dict, source_mode, elapsed_ms = engine.execute_with_fallback(
         namespace="textile-ingest",
@@ -364,13 +386,21 @@ def parse_brigadir_report(
     parsed.transcript_uz = _strip_emojis(parsed.transcript_uz)
     if not parsed.transcript_uz and req.message_text.strip():
         parsed.transcript_uz = _strip_emojis(req.message_text.strip())
-    # Deterministically verify brigadir piece-rate bonus so arithmetic never hallucinates
-    matched_order = orders_by_id.get(parsed.order_id, next(iter(orders_by_id.values())))
-    expected_piece = max(parsed.qc_passed_delta_qty, parsed.sewn_delta_qty) * int(
-        matched_order.get("piece_rate_uzs", 5_500)
+
+    matched_order = next(
+        (row for oid, row in orders_by_id.items() if oid.lower() == parsed.order_id.strip().lower()),
+        None,
     )
-    if parsed.brigadir_piece_rate_earned_uzs == 0 and expected_piece > 0:
-        parsed.brigadir_piece_rate_earned_uzs = expected_piece
+    if matched_order is not None:
+        parsed.order_id = str(matched_order["order_id"])
+        expected_piece = max(parsed.qc_passed_delta_qty, parsed.sewn_delta_qty) * int(
+            matched_order.get("piece_rate_uzs", 0)
+        )
+        if parsed.brigadir_piece_rate_earned_uzs == 0 and expected_piece > 0:
+            parsed.brigadir_piece_rate_earned_uzs = expected_piece
+    else:
+        parsed.order_id = "BIRIKTIRILMAGAN"
+        parsed.brigadir_piece_rate_earned_uzs = 0
 
     return parsed, source_mode, elapsed_ms  # type: ignore[return-value]
 
@@ -395,14 +425,16 @@ def generate_simulation_advice_uz(
         cost = sim_math["intervention_cost_usd"]
         days = sim_math["days_saved"]
         after_st = sim_math["after_status"]
-        status_word = "vaqtida ulguradi (Yashil)" if after_st == "GREEN" else (
-            "xavf ancha kamayadi (Sariq)" if after_st == "YELLOW" else "hali kechikish bor (Qizil)"
+        status_word = (
+            "vaqtida ulguradi (Yashil)"
+            if after_st == "GREEN"
+            else ("xavf ancha kamayadi (Sariq)" if after_st == "YELLOW" else "hali kechikish bor (Qizil)")
         )
         if net > 0:
             msg = (
                 f"Zo'r yechim! {order.line_id} dagi {order.product_name.lower()} buyurtmasi {days} kun tezroq "
                 f"bitadi va {status_word}. ${cost:.0f} sarflab, ${saved:.0f} jarimadan qutulasiz — "
-                f"yonimizda +${net:.0f} sof foyda qoladi."
+                f"+${net:.0f} sof foyda qoladi."
             )
         elif days > 0:
             msg = (
@@ -412,24 +444,23 @@ def generate_simulation_advice_uz(
         else:
             msg = (
                 f"Hozirgi sozlamalar bilan buyurtma hali tezlashmadi. "
-                f"Eng foydali yo'l sifatida '{scenarios[0].title_uz}' tugmasini bosib ko'ring."
+                f"'{scenarios[0].title_uz}' tugmasini bosib ko'ring."
             )
         return {"decision_summary_uz": msg}
 
     def _live() -> dict[str, Any]:
         client = _create_genai_client()
         prompt = (
-            "Siz Namangandagi tikuv fabrikasi egasining eng ishonchli yordamchisisiz. "
+            "Siz tikuv fabrikasi egasining eng ishonchli yordamchisisiz. "
             "Quyidagi ANIQ HISOB-KITOB asosida rahbarga rasmiyatchiliksiz, oddiy va jonli o'zbek tilida "
-            "2 qisqa gap bilan maslahat bering ('aralashuv xarajati', 'muvaffaqiyatli o'tkazildi', 'RED/GREEN' "
-            "kabi quruq inglizcha/rasmiy so'zlarni va hech qanday emoji/stikerlarni ISHLATMANG, raqamlarni O'ZGARTIRMANG):\n"
+            "2 qisqa gap bilan maslahat bering (hech qanday emoji/stikerlarni ISHLATMANG, raqamlarni O'ZGARTIRMANG):\n"
             f"- Buyurtma: {order.order_id} ({order.product_name}, {order.line_id})\n"
             f"- Kechikish: {sim_math['before_delay_days']} kundan {sim_math['after_delay_days']} kunga tushadi "
             f"({sim_math['days_saved']} kun yutiladi)\n"
             f"- Qo'shimcha xarajat: ${sim_math['intervention_cost_usd']:.0f}\n"
             f"- Qutulib qolinadigan jarima: ${sim_math['penalty_saved_usd']:.0f}\n"
-            f"- Cho'ntakda qoladigan sof foyda: ${sim_math['net_benefit_usd']:.0f}\n"
-            f"- Oylik kassasidagi yengillik: {sim_math['cash_gap_reduced_uzs_mln']} mln so'm"
+            f"- Sof foyda: ${sim_math['net_benefit_usd']:.0f}\n"
+            f"- Kassa yengilligi: {sim_math['cash_gap_reduced_uzs_mln']} mln so'm"
         )
         if settings.gemini_use_vertexai:
             resp = client.models.generate_content(

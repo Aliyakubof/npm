@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.core.config import get_settings
-from app.core.db import get_db
 from app.features.textile.ai_copilot import (
     generate_simulation_advice_uz,
     parse_brigadir_report,
@@ -11,12 +10,6 @@ from app.features.textile.ai_copilot import (
 from app.features.textile.artifacts import (
     generate_textile_pdf_report,
     generate_textile_pitch_deck,
-)
-from app.features.textile.dataset import (
-    DEMO_PRESETS,
-    FACTORY_NAME,
-    SUBCONTRACTOR_PARTNERS,
-    USD_TO_UZS,
 )
 from app.features.textile.engine import (
     build_costed_scenarios,
@@ -30,47 +23,54 @@ from app.features.textile.engine import (
 from app.features.textile.repository import (
     apply_order_intervention,
     apply_parsed_report,
+    create_order,
+    create_subcontractor,
+    delete_order,
+    delete_skill,
+    delete_subcontractor,
+    ensure_textile_defaults,
     fetch_all_orders,
-    fetch_all_skills,
+    fetch_all_subcontractors,
+    fetch_dashboard_snapshot,
     fetch_order_by_id,
-    fetch_recent_reports,
-    seed_textile_data,
+    get_factory_settings,
+    update_factory_settings,
+    update_order,
+    upsert_skill,
 )
 from app.features.textile.schemas import (
     ApplyDecisionResponse,
     DashboardResponse,
-    DemoPreset,
+    FactorySettingsUpdateRequest,
     IngestRequest,
     IngestResponse,
     InputChannel,
+    OrderCreateRequest,
+    OrderUpdateRequest,
     ParsedBrigadirReport,
     RuntimeTelemetry,
     SimulationRequest,
     SimulationResponse,
+    SkillUpsertRequest,
     SourceMode,
+    SubcontractorCreateRequest,
     TextileArtifactResponse,
 )
 
 
-def _get_runtime_telemetry() -> RuntimeTelemetry:
-    settings = get_settings()
-    with get_db() as conn:
-        wal = str(conn.execute("PRAGMA journal_mode;").fetchone()[0]).upper()
-    return RuntimeTelemetry(
-        gemini_model=settings.gemini_model,
-        vertex_express_active=settings.gemini_use_vertexai,
-        live_api_configured=bool(settings.gemini_api_key),
-        demo_fallback_enabled=settings.demo_fallback,
-        db_mode=wal,
-    )
-
-
 def get_dashboard() -> DashboardResponse:
-    """Build complete real-time director dashboard in < 25ms locally."""
-    raw_orders = fetch_all_orders()
-    if not raw_orders:
-        seed_textile_data(reset=False)
-        raw_orders = fetch_all_orders()
+    """Build complete real-time director dashboard over a single SQLite read (< 25ms locally)."""
+    cfg = get_settings()
+    (
+        factory_settings,
+        raw_orders,
+        raw_skills,
+        subcontractors,
+        reports,
+        data_version,
+        public_url,
+        wal_mode,
+    ) = fetch_dashboard_snapshot(report_limit=20)
 
     orders = [compute_order_summary(r) for r in raw_orders]
     orders.sort(
@@ -80,43 +80,46 @@ def get_dashboard() -> DashboardResponse:
         )
     )
     alerts = detect_balance_alerts(orders)
-    skills = compute_skill_load(fetch_all_skills())
-    cashflow = compute_cashflow_30d(orders)
+    skills = compute_skill_load(raw_skills)
+    cashflow = compute_cashflow_30d(orders, factory_settings)
     kpi = compute_dashboard_kpi(orders, cashflow)
-    reports = fetch_recent_reports(limit=12)
 
-    top_risk_order = orders[0]
-    top_scenarios = build_costed_scenarios(top_risk_order, orders)
+    top_scenarios = (
+        build_costed_scenarios(orders[0], orders, factory_settings, subcontractors)
+        if orders
+        else []
+    )
 
     return DashboardResponse(
-        factory_name=FACTORY_NAME,
-        currency_rate_uzs=USD_TO_UZS,
+        factory_name=factory_settings.factory_name,
+        currency_rate_uzs=factory_settings.currency_rate_uzs,
+        settings=factory_settings,
+        data_version=data_version,
+        public_url=public_url,
         kpi=kpi,
         orders=orders,
         balance_alerts=alerts,
         skills=skills,
         cashflow_30d=cashflow,
         recent_reports=reports,
-        subcontractors=SUBCONTRACTOR_PARTNERS,
+        subcontractors=subcontractors,
         ai_top_scenarios=top_scenarios,
-        presets=DEMO_PRESETS,
-        runtime=_get_runtime_telemetry(),
+        runtime=RuntimeTelemetry(
+            gemini_model=cfg.gemini_model,
+            vertex_express_active=cfg.gemini_use_vertexai,
+            live_api_configured=bool(cfg.gemini_api_key),
+            demo_fallback_enabled=cfg.demo_fallback,
+            db_mode=wal_mode,
+        ),
     )
-
-
-def list_presets() -> list[DemoPreset]:
-    return DEMO_PRESETS
 
 
 def preview_brigadir_report(
     req: IngestRequest,
 ) -> tuple[ParsedBrigadirReport, SourceMode, float]:
     """Transcribe/parse a brigadir report via Gemini/fallback without persisting to SQLite."""
+    ensure_textile_defaults()
     raw_orders = fetch_all_orders()
-    if not raw_orders:
-        seed_textile_data(reset=False)
-        raw_orders = fetch_all_orders()
-
     orders_by_id = {str(r["order_id"]): r for r in raw_orders}
     return parse_brigadir_report(req, orders_by_id)
 
@@ -130,7 +133,7 @@ def commit_brigadir_report(
     source_mode: SourceMode,
     latency_ms: float,
 ) -> IngestResponse:
-    """Persist a verified/confirmed report into SQLite and compute updated alerts & dashboard."""
+    """Persist a report into SQLite and compute updated alerts & dashboard."""
     report_id = apply_parsed_report(
         sender_name=sender_name,
         channel=channel,
@@ -145,9 +148,13 @@ def commit_brigadir_report(
     order_alerts = [a for a in dash.balance_alerts if a.order_id == parsed.order_id]
     target_order = next(
         (o for o in dash.orders if o.order_id == parsed.order_id),
-        dash.orders[0],
+        None,
     )
-    scenarios = build_costed_scenarios(target_order, dash.orders)
+    scenarios = (
+        build_costed_scenarios(target_order, dash.orders, dash.settings, dash.subcontractors)
+        if target_order is not None
+        else []
+    )
 
     return IngestResponse(
         report_id=report_id,
@@ -176,19 +183,23 @@ def ingest_report(req: IngestRequest) -> IngestResponse:
 
 def simulate_what_if(req: SimulationRequest) -> SimulationResponse:
     """Run deterministic What-If intervention math + grounded Uzbek AI decision summary."""
-    raw_orders = fetch_all_orders()
-    if not raw_orders:
-        seed_textile_data(reset=False)
-        raw_orders = fetch_all_orders()
-
     target_raw = fetch_order_by_id(req.order_id)
     if target_raw is None:
         raise KeyError(f"Buyurtma topilmadi: {req.order_id}")
 
+    factory_settings = get_factory_settings()
+    raw_orders = fetch_all_orders()
+    subcontractors = fetch_all_subcontractors()
     all_orders = [compute_order_summary(r) for r in raw_orders]
     target_order = compute_order_summary(target_raw)
-    sim_math = simulate_intervention_math(target_order, req, all_orders)
-    scenarios = build_costed_scenarios(target_order, all_orders)
+    sim_math = simulate_intervention_math(
+        target_order,
+        req,
+        all_orders,
+        factory_settings,
+        subcontractors,
+    )
+    scenarios = build_costed_scenarios(target_order, all_orders, factory_settings, subcontractors)
     advice_uz, source_mode, latency_ms = generate_simulation_advice_uz(
         target_order,
         req,
@@ -236,21 +247,66 @@ def apply_what_if_decision(req: SimulationRequest) -> ApplyDecisionResponse:
     )
 
 
-def reset_textile_demo() -> DashboardResponse:
-    """1-click reset to clean Namangan demo state in < 30ms."""
-    seed_textile_data(reset=True)
+def create_real_order(req: OrderCreateRequest) -> DashboardResponse:
+    create_order(req)
     return get_dashboard()
 
 
-def export_pitch_deck() -> TextileArtifactResponse:
-    return generate_textile_pitch_deck(get_dashboard())
+def update_real_order(order_id: str, req: OrderUpdateRequest) -> DashboardResponse:
+    updated = update_order(order_id, req)
+    if updated is None:
+        raise KeyError(f"Buyurtma topilmadi: {order_id}")
+    return get_dashboard()
+
+
+def delete_real_order(order_id: str) -> DashboardResponse:
+    deleted = delete_order(order_id)
+    if not deleted:
+        raise KeyError(f"Buyurtma topilmadi: {order_id}")
+    return get_dashboard()
+
+
+def update_real_factory_settings(req: FactorySettingsUpdateRequest) -> DashboardResponse:
+    update_factory_settings(req)
+    return get_dashboard()
+
+
+def upsert_real_skill(req: SkillUpsertRequest) -> DashboardResponse:
+    upsert_skill(req)
+    return get_dashboard()
+
+
+def delete_real_skill(skill_code: str) -> DashboardResponse:
+    deleted = delete_skill(skill_code)
+    if not deleted:
+        raise KeyError(f"Lavozim topilmadi: {skill_code}")
+    return get_dashboard()
+
+
+def create_real_subcontractor(req: SubcontractorCreateRequest) -> DashboardResponse:
+    create_subcontractor(req)
+    return get_dashboard()
+
+
+def delete_real_subcontractor(partner_id: str) -> DashboardResponse:
+    deleted = delete_subcontractor(partner_id)
+    if not deleted:
+        raise KeyError(f"Hamkor topilmadi: {partner_id}")
+    return get_dashboard()
+
+
+def export_pitch_deck(bot_username: str | None = None) -> TextileArtifactResponse:
+    return generate_textile_pitch_deck(get_dashboard(), bot_username=bot_username)
 
 
 def export_pdf_report() -> TextileArtifactResponse:
     return generate_textile_pdf_report(get_dashboard())
 
 
-def resolve_textile_artifact(artifact_name: str) -> tuple[Path, str, str] | None:
+def resolve_textile_artifact(
+    artifact_name: str,
+    bot_username: str | None = None,
+) -> tuple[Path, str, str] | None:
     settings = get_settings()
     catalog: dict[str, tuple[str, str]] = {
         "pitch-deck": (
@@ -266,7 +322,7 @@ def resolve_textile_artifact(artifact_name: str) -> tuple[Path, str, str] | None
     path = settings.artifacts_dir / filename
     if not path.exists():
         if artifact_name == "pitch-deck":
-            export_pitch_deck()
+            export_pitch_deck(bot_username=bot_username)
         else:
             export_pdf_report()
     return path, media_type, filename

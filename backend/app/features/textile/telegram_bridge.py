@@ -9,7 +9,13 @@ from typing import Any, Literal
 import httpx
 
 from app.core.logging import get_logger
+from app.features.auth.repository import (
+    consume_telegram_link_token,
+    find_manager_by_chat_id,
+    issue_telegram_login_code,
+)
 from app.features.textile.repository import (
+    get_public_url,
     list_manager_chats,
     remove_manager_chat,
     upsert_manager_chat,
@@ -24,7 +30,6 @@ from app.features.textile.schemas import (
 from app.features.textile.service import (
     get_dashboard,
     ingest_report,
-    reset_textile_demo,
 )
 
 logger = get_logger("hackathon.textile.telegram")
@@ -94,10 +99,10 @@ def get_telegram_status() -> TelegramStatusResponse:
             webhook_path="/api/textile/telegram/webhook",
             poll_endpoint="/api/textile/telegram/poll-once",
             hint_uz=(
-                f"@{username} Telegram boti ishlayapti: gapirib matnga aylantirib yuboring yoki daftar rasmini tashlang, "
-                "baza va ekran darrov yangilanadi."
+                f"@{username} Telegram boti faol: sehdagi xabarlarni yuboring, "
+                "baza, platforma va bog'langan menejerlar darhol yangilanadi."
                 if username
-                else "Telegram bot ulangan: gapirib matn qilib yuborilgan hisobotlarni qabul qilishga tayyor."
+                else "Telegram bot ulangan: hisobotlarni qabul qilishga tayyor."
             ),
         )
     return TelegramStatusResponse(
@@ -109,10 +114,7 @@ def get_telegram_status() -> TelegramStatusResponse:
         manager_chat_count=manager_count,
         webhook_path="/api/textile/telegram/webhook",
         poll_endpoint="/api/textile/telegram/poll-once",
-        hint_uz=(
-            "TELEGRAM_BOT_TOKEN kiritilmagan, veb-sahifa orqali "
-            "100% oflayn ishlaydi. Token qo'shilsa real bot darhol ulanadi."
-        ),
+        hint_uz="TELEGRAM_BOT_TOKEN .env faylda kiritilmagan.",
     )
 
 
@@ -186,31 +188,36 @@ def _status_uz(status: str) -> str:
 def _build_welcome_text() -> str:
     dash = get_dashboard()
     return (
-        "Salom! Men tikuv fabrikangizning yordamchisiman.\n"
-        f"Fabrika: {dash.factory_name}\n\n"
-        "Hisobotni 2 ta oson usulda yuborishingiz mumkin:\n"
-        "1. Telefondagi mikrofon tugmasidan foydalanib gapiring va matnga aylangan xabarni yuboring (yoki qo'lda yozing) - baza, platforma va menejerga darrov tushadi.\n"
-        "2. Smena daftarini rasmga olib yuboring - o'zim raqamlarni o'qiyman.\n\n"
-        "Sinab ko'rish uchun nusxa olib yuboring:\n"
-        "3-patok NMN-2401: bugun 420 ta polo tikdik, 2 ta overlokchi kelmadi, OTK 340 ta qabul qildi, 15 tasi qayta tikishga ketdi\n\n"
-        "Tez buyruqlar:\n"
-        "/holat - Fabrika bugun qanday ishlayapti\n"
-        "/buyurtmalar - Qaysi buyurtma kechikyapti\n"
-        "/menejer - Shu chatga rahbar xabarlarini ulash (/menejer off - o'chirish)\n"
-        "/reset - Sinov raqamlarini boshidan boshlash"
+        f"Salom! Men {dash.factory_name} ishlab chiqarish yordamchisiman.\n\n"
+        "Sehdan hisobot yuborish:\n"
+        "1. Telefonda gapirib matnga aylantirib yuboring yoki qo'lda yozing "
+        "(buyurtma kodi va liniyani ham yozsangiz aniq bog'lanadi).\n"
+        "2. Smena daftarini rasmga olib yuboring.\n\n"
+        "Menejerlar uchun buyruqlar:\n"
+        "/boglash KOD - Platformadagi menejer hisobini shu chatga bog'lash\n"
+        "/kirish - Platformaga kirish uchun 6 xonali bir martalik kod olish\n"
+        "/holat - Fabrika bugungi holati\n"
+        "/buyurtmalar - Barcha faol buyurtmalar holati\n"
+        "/menejer - Bildirishnomalarni yoqish yoki o'chirish (/menejer off)"
     )
 
 
 def _build_status_text() -> str:
     dash = get_dashboard()
     kpi = dash.kpi
+    if kpi.total_orders == 0:
+        return (
+            f"{dash.factory_name}\n\n"
+            "Hozircha faol buyurtma kiritilmagan. Platformadan yangi buyurtma qo'shing.\n"
+            f"Saqlangan seh xabarlari: {len(dash.recent_reports)} ta"
+        )
     top_alert = (
         f"\nEng katta muammo:\n- {dash.balance_alerts[0].message_uz}"
         if dash.balance_alerts
         else "\nHamma sehlarda hisob-kitob toza."
     )
     top_action = (
-        f"\nNima qilish kerak:\n- {dash.ai_top_scenarios[0].title_uz} "
+        f"\nTavsiya:\n- {dash.ai_top_scenarios[0].title_uz} "
         f"(${dash.ai_top_scenarios[0].extra_cost_usd:.0f} sarflab, "
         f"${dash.ai_top_scenarios[0].penalty_saved_usd:.0f} jarimadan qutulasiz)"
         if dash.ai_top_scenarios
@@ -221,14 +228,16 @@ def _build_status_text() -> str:
         f"Xavfli: {kpi.red_count} ta | Diqqat: {kpi.yellow_count} ta | Joyida: {kpi.green_count} ta\n"
         f"Jarima va brak xavfi: ${kpi.total_money_at_risk_usd:,.0f}\n"
         f"Hisobda chiqmayotgan kiyim: {kpi.total_pripiska_units} dona\n"
-        f"Oylik kuni kassa yetishmovchiligi: {kpi.peak_cash_gap_uzs_mln:.1f} mln so'm ({kpi.peak_cash_gap_week})"
+        f"Kassa yetishmovchiligi: {kpi.peak_cash_gap_uzs_mln:.1f} mln so'm ({kpi.peak_cash_gap_week})"
         f"{top_alert}{top_action}"
     )
 
 
 def _build_orders_text() -> str:
     dash = get_dashboard()
-    lines = ["Barcha buyurtmalar holati:", ""]
+    if not dash.orders:
+        return "Hozircha faol buyurtma kiritilmagan."
+    lines = ["Faol buyurtmalar holati:", ""]
     for o in dash.orders:
         label = f"[{_status_uz(o.status)}]"
         delay_txt = f"{o.projected_delay_days} kun kechikyapti" if o.projected_delay_days > 0 else "vaqtida ketadi"
@@ -240,8 +249,20 @@ def _build_orders_text() -> str:
 
 
 def _build_committed_reply_text(ingested: IngestResponse) -> str:
-    earned_fmt = _format_uzs(ingested.parsed.brigadir_piece_rate_earned_uzs)
-    header = f"Hisobotingiz bazaga yozildi ({ingested.parsed.order_id} - {ingested.parsed.line_id})"
+    parsed = ingested.parsed
+    if parsed.order_id == "BIRIKTIRILMAGAN":
+        return (
+            f"Hisobotingiz qabul qilindi ({parsed.line_id}).\n\n"
+            f"{parsed.summary_uz}\n"
+            "Menejer platformada ko'rib chiqadi."
+        )
+
+    header = f"Hisobotingiz bazaga yozildi ({parsed.order_id} - {parsed.line_id})"
+    rate_line = (
+        f"\nBugungi ishbay haqingiz: {_format_uzs(parsed.brigadir_piece_rate_earned_uzs)} so'm"
+        if parsed.brigadir_piece_rate_earned_uzs > 0
+        else ""
+    )
     alert_line = (
         f"\nDiqqat:\n- {ingested.new_alerts[0].message_uz}"
         if ingested.new_alerts
@@ -255,9 +276,8 @@ def _build_committed_reply_text(ingested: IngestResponse) -> str:
     )
     return (
         f"{header}\n\n"
-        f"{ingested.parsed.summary_uz}\n"
-        f"Bugungi ishbay haqingiz: {earned_fmt} so'm"
-        f"{alert_line}{top_rec}"
+        f"{parsed.summary_uz}"
+        f"{rate_line}{alert_line}{top_rec}"
     )
 
 
@@ -277,10 +297,12 @@ def notify_managers_report_confirmed(
         (o for o in ingested.dashboard.orders if o.order_id == parsed.order_id),
         None,
     )
-    lines = [
-        f"Yangi hisobot ({parsed.order_id}, {parsed.line_id})",
-        f"Kimdan: {sender_name}",
-    ]
+    header = (
+        f"Yangi hisobot ({parsed.order_id}, {parsed.line_id})"
+        if parsed.order_id != "BIRIKTIRILMAGAN"
+        else f"Yangi seh xabari ({parsed.line_id})"
+    )
+    lines = [header, f"Kimdan: {sender_name}"]
     clean_transcript = _strip_emojis(transcript_uz)
     if clean_transcript:
         lines.append(f'Xabar: "{clean_transcript}"')
@@ -334,8 +356,26 @@ def notify_managers_decision_applied(res: ApplyDecisionResponse) -> int:
     return sent_count
 
 
+def notify_managers_public_url(url: str) -> int:
+    """Notify bound managers whenever the Cloudflare public link starts or updates."""
+    token = _get_bot_token()
+    manager_chats = list_manager_chats()
+    if not token or not manager_chats:
+        return 0
+    msg = (
+        "Platforma online ishga tushdi.\n"
+        f"Manzil: {url}\n"
+        "Kirish uchun /kirish buyrug'ini yuborib 6 xonali bir martalik kod oling."
+    )
+    sent_count = 0
+    for m_chat_id in manager_chats:
+        if _send_telegram_reply(token, m_chat_id, msg):
+            sent_count += 1
+    return sent_count
+
+
 def process_telegram_update(update: dict[str, Any]) -> tuple[int | None, bool]:
-    """Process Telegram Bot Update (text/dictation report, ledger photo, or command)."""
+    """Process Telegram Bot Update (auth linking/OTP, commands, text/dictation report, photo)."""
     cb = update.get("callback_query")
     if isinstance(cb, dict):
         cb_id = str(cb.get("id", "")).strip()
@@ -348,7 +388,6 @@ def process_telegram_update(update: dict[str, Any]) -> tuple[int | None, bool]:
     if not isinstance(msg, dict):
         return None, False
 
-    # Ignore stickers, GIF animations, and dice cleanly (no stickers or emojis in bot flow)
     if msg.get("sticker") or msg.get("animation") or msg.get("dice"):
         return None, False
 
@@ -361,56 +400,117 @@ def process_telegram_update(update: dict[str, Any]) -> tuple[int | None, bool]:
     username = str(sender.get("username", "")).strip()
     sender_name = f"{first_name} (@{username})" if username else first_name
 
-    # Handle interactive slash commands
     parts = raw_text.split() if raw_text.startswith("/") else []
     cmd = parts[0].lower().split("@")[0] if parts else ""
-    if cmd in ("/start", "/help"):
-        replied = _send_telegram_reply(token, chat_id, _build_welcome_text()) if (token and isinstance(chat_id, int)) else False
-        return None, replied
-    if cmd in ("/holat", "/status"):
-        replied = _send_telegram_reply(token, chat_id, _build_status_text()) if (token and isinstance(chat_id, int)) else False
-        return None, replied
-    if cmd in ("/buyurtmalar", "/orders"):
-        replied = _send_telegram_reply(token, chat_id, _build_orders_text()) if (token and isinstance(chat_id, int)) else False
-        return None, replied
-    if cmd in ("/menejer", "/rahbar", "/manager"):
+
+    if cmd == "/start" and len(parts) > 1 and parts[1].lower().startswith("link_"):
         if isinstance(chat_id, int):
-            arg = parts[1].lower() if len(parts) > 1 else ""
-            if arg in ("off", "stop", "0"):
-                remove_manager_chat(chat_id)
-                reply = "Rahbar xabarlari bu chat uchun o'chirildi. Qayta yoqish uchun /menejer yuboring."
+            bound = consume_telegram_link_token(parts[1], chat_id, sender_name)
+            reply = (
+                f"Muvaffaqiyatli bog'landi! Endi {bound.display_name} (@{bound.username}) "
+                "uchun barcha seh xabarlari shu yerga keladi va /kirish orqali platformaga kod olishingiz mumkin."
+                if bound is not None
+                else "Bog'lash kodi noto'g'ri yoki muddati tugagan. Platformadagi Sozlamalardan yangi kod oling."
+            )
+            replied = _send_telegram_reply(token, chat_id, reply) if token else False
+            return None, replied
+        return None, False
+
+    if cmd in ("/boglash", "/link"):
+        if isinstance(chat_id, int):
+            if len(parts) < 2:
+                reply = "Platforma Sozlamalaridan olingan kodni kiriting: /boglash KOD"
             else:
-                upsert_manager_chat(chat_id, sender_name)
+                bound = consume_telegram_link_token(parts[1], chat_id, sender_name)
                 reply = (
-                    "Bu chat rahbar (menejer) sifatida ulandi.\n"
-                    "Endi sehdagi barcha hisobotlar va platformadagi qarorlar darhol shu yerga keladi.\n"
-                    "O'chirish uchun: /menejer off"
+                    f"Muvaffaqiyatli bog'landi! {bound.display_name} (@{bound.username}) "
+                    "uchun bildirishnomalar yoqildi va /kirish kodi faollashdi."
+                    if bound is not None
+                    else "Bog'lash kodi noto'g'ri yoki muddati tugagan."
                 )
             replied = _send_telegram_reply(token, chat_id, reply) if token else False
             return None, replied
         return None, False
-    if cmd == "/reset":
-        reset_textile_demo()
-        replied = (
-            _send_telegram_reply(token, chat_id, "Sinov holati boshlang'ich raqamlarga qaytarildi.")
-            if (token and isinstance(chat_id, int))
-            else False
-        )
+
+    if cmd in ("/start", "/help"):
+        replied = _send_telegram_reply(token, chat_id, _build_welcome_text()) if (token and isinstance(chat_id, int)) else False
         return None, replied
 
-    # Do not accept raw audio/voice files: ask user to send voice-dictated text via Telegram/keyboard
-    if isinstance(msg.get("voice"), dict) or isinstance(msg.get("audio"), dict):
-        if raw_text:
-            # If a transcribed caption accompanied the message, use it as clean text report
-            pass
-        else:
-            guide = (
-                "Ovozli fayl o'rniga gapirib matn qilib yuboring "
-                "(Telegramdagi matnga aylantirish yoki klaviatura mikrofonidan foydalaning) - "
-                "shunda ma'lumotlar darhol bazaga va platformaga tushadi."
-            )
-            replied = _send_telegram_reply(token, chat_id, guide) if (token and isinstance(chat_id, int)) else False
+    if cmd in ("/kirish", "/login"):
+        if isinstance(chat_id, int):
+            manager = find_manager_by_chat_id(chat_id)
+            if manager is None:
+                reply = (
+                    "Bu buyruq faqat bog'langan menejerlar uchun. "
+                    "Avval platformaga login/parol bilan kirib, Sozlamalardan Telegramni bog'lang."
+                )
+            else:
+                code = issue_telegram_login_code(manager.id, chat_id, ttl_seconds=300)
+                pub_url = get_public_url()
+                url_line = f"\nPlatforma manzili: {pub_url}" if pub_url else ""
+                reply = (
+                    f"Platformaga kirish kodi: {code}\n"
+                    f"Kod 5 daqiqa amal qiladi va faqat 1 marta ishlatiladi.{url_line}"
+                )
+            replied = _send_telegram_reply(token, chat_id, reply) if token else False
             return None, replied
+        return None, False
+
+    if cmd in ("/holat", "/status"):
+        if isinstance(chat_id, int):
+            manager = find_manager_by_chat_id(chat_id)
+            reply = (
+                _build_status_text()
+                if manager is not None
+                else "Fabrika holatini ko'rish faqat bog'langan menejerlar uchun ruxsat etilgan."
+            )
+            replied = _send_telegram_reply(token, chat_id, reply) if token else False
+            return None, replied
+        return None, False
+
+    if cmd in ("/buyurtmalar", "/orders"):
+        if isinstance(chat_id, int):
+            manager = find_manager_by_chat_id(chat_id)
+            reply = (
+                _build_orders_text()
+                if manager is not None
+                else "Buyurtmalar ro'yxati faqat bog'langan menejerlar uchun ruxsat etilgan."
+            )
+            replied = _send_telegram_reply(token, chat_id, reply) if token else False
+            return None, replied
+        return None, False
+
+    if cmd in ("/menejer", "/rahbar", "/manager"):
+        if isinstance(chat_id, int):
+            manager = find_manager_by_chat_id(chat_id)
+            if manager is None:
+                reply = (
+                    "Avval platformaga login va parol bilan kirib, Sozlamalardan "
+                    "Telegramni bog'lash kodini oling."
+                )
+            else:
+                arg = parts[1].lower() if len(parts) > 1 else ""
+                if arg in ("off", "stop", "0"):
+                    remove_manager_chat(chat_id)
+                    reply = "Rahbar bildirishnomalari o'chirildi. Qayta yoqish uchun /menejer yuboring."
+                else:
+                    upsert_manager_chat(chat_id, sender_name)
+                    reply = (
+                        "Rahbar bildirishnomalari yoqildi. "
+                        "Sehdagi barcha hisobotlar va platformadagi qarorlar shu yerga keladi."
+                    )
+            replied = _send_telegram_reply(token, chat_id, reply) if token else False
+            return None, replied
+        return None, False
+
+    if (isinstance(msg.get("voice"), dict) or isinstance(msg.get("audio"), dict)) and not raw_text:
+        guide = (
+            "Ovozli fayl o'rniga gapirib matn qilib yuboring "
+            "(Telegramdagi matnga aylantirish yoki klaviatura mikrofonidan foydalaning) - "
+            "shunda ma'lumotlar darhol bazaga va platformaga tushadi."
+        )
+        replied = _send_telegram_reply(token, chat_id, guide) if (token and isinstance(chat_id, int)) else False
+        return None, replied
 
     text = raw_text
     channel: Literal["telegram_voice", "telegram_text", "ledger_photo"] = "telegram_text"
@@ -463,7 +563,7 @@ def poll_telegram_once() -> TelegramSyncResponse:
             processed_count=0,
             reports_ingested=[],
             reply_sent_count=0,
-            status_note_uz="TELEGRAM_BOT_TOKEN .env da kiritilmagan (simulyator rejimi faol).",
+            status_note_uz="TELEGRAM_BOT_TOKEN .env da kiritilmagan.",
         )
 
     try:
@@ -485,7 +585,7 @@ def poll_telegram_once() -> TelegramSyncResponse:
             processed_count=0,
             reports_ingested=[],
             reply_sent_count=0,
-            status_note_uz=f"Telegram serveriga ulanib bo'lmadi ({exc}); oflayn simulyator faol.",
+            status_note_uz=f"Telegram serveriga ulanib bo'lmadi ({exc}).",
         )
 
     ingested_ids: list[int] = []
@@ -530,10 +630,11 @@ async def run_telegram_polling_loop() -> None:
                     json={
                         "commands": [
                             {"command": "start", "description": "Boshlash va hisobot yuborish"},
+                            {"command": "kirish", "description": "Platformaga kirish kodini olish"},
+                            {"command": "boglash", "description": "Menejer hisobini bog'lash"},
                             {"command": "holat", "description": "Fabrika bugun qanday ishlayapti"},
-                            {"command": "buyurtmalar", "description": "Qaysi buyurtmalar kechikyapti"},
-                            {"command": "menejer", "description": "Rahbar xabarlarini ulash"},
-                            {"command": "reset", "description": "Sinov raqamlarini qaytarish"},
+                            {"command": "buyurtmalar", "description": "Faol buyurtmalar holati"},
+                            {"command": "menejer", "description": "Rahbar xabarlarini yoqish/o'chirish"},
                         ]
                     },
                 )

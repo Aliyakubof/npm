@@ -19,6 +19,7 @@ import { SeamTrack } from "../shared/SeamTrack";
 interface FloorReportViewProps {
   data: DashboardData;
   telegram: TelegramStatus;
+  defaultSenderName: string;
   busy: boolean;
   syncingTelegram: boolean;
   onSendIngest: (input: IngestInputPayload) => Promise<boolean>;
@@ -31,12 +32,15 @@ const MAX_BYTES = 5 * 1024 * 1024;
 export function FloorReportView({
   data,
   telegram,
+  defaultSenderName,
   busy,
   syncingTelegram,
   onSendIngest,
   onSyncTelegram,
   onOpenOrder,
 }: FloorReportViewProps): React.JSX.Element {
+  const [senderName, setSenderName] = useState<string>(defaultSenderName || "Brigadir");
+  const [orderIdHint, setOrderIdHint] = useState<string>("");
   const [text, setText] = useState<string>("");
   const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
   const [imageName, setImageName] = useState<string>("");
@@ -68,6 +72,8 @@ export function FloorReportView({
       return;
     }
     const payload: IngestInputPayload = {
+      senderName: senderName.trim() || "Brigadir",
+      orderIdHint: orderIdHint || undefined,
       text: text.trim(),
       channel: imageBase64 ? "ledger_photo" : "telegram_text",
       imageBase64,
@@ -82,7 +88,6 @@ export function FloorReportView({
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      {/* 1. Clean Telegram Bot Integration Strip */}
       {telegram.botUsername && telegram.botLink && (
         <section className="sheet rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-1">
@@ -98,8 +103,8 @@ export function FloorReportView({
               )}
             </div>
             <p className="text-xs text-kulrang leading-relaxed">
-              Telefonda gapirib matnga aylantirib yuboring yoki daftar rasmini tashlang — hamma
-              raqamlar bazada va shu sahifada darrov yangilanadi.
+              Sehdan Telegramga yuborilgan matn yoki daftar rasmi bazaga, ushbu ekranga va
+              bog&apos;langan menejerlarga darhol tushadi.
             </p>
           </div>
 
@@ -130,7 +135,6 @@ export function FloorReportView({
         </section>
       )}
 
-      {/* 2. Clean Composer Form */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
         className="sheet rounded-lg p-5 sm:p-6 space-y-4"
@@ -138,8 +142,43 @@ export function FloorReportView({
         <div>
           <h2 className="text-[17px] font-bold text-siyoh">Sehdan yangi xabar kiritish</h2>
           <p className="text-xs text-kulrang mt-0.5">
-            Gapirib matn qilgan xabaringizni kiriting yoki kunlik daftar rasmini yuklang.
+            Haqiqiy smena hisobotini kiriting yoki daftar rasmini yuklang.
           </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label htmlFor="floor-sender" className="text-xs font-semibold text-siyoh">
+              Kim yubordi
+            </label>
+            <input
+              id="floor-sender"
+              type="text"
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              placeholder="Brigadir ismi"
+              className="w-full min-h-[38px] rounded-md border border-ip bg-osmon/50 focus:bg-mato focus:border-brend px-3 text-sm text-siyoh"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="floor-order-select" className="text-xs font-semibold text-siyoh">
+              Buyurtmaga biriktirish (ixtiyoriy)
+            </label>
+            <select
+              id="floor-order-select"
+              value={orderIdHint}
+              onChange={(e) => setOrderIdHint(e.target.value)}
+              className="w-full min-h-[38px] rounded-md border border-ip bg-osmon/50 focus:bg-mato focus:border-brend px-3 text-sm text-siyoh"
+            >
+              <option value="">Matndan avtomatik aniqlash</option>
+              {data.orders.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.id} — {o.productName} ({o.lineId})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {(imageName || fileError) && (
@@ -191,7 +230,7 @@ export function FloorReportView({
                 void handleSubmit(e);
               }
             }}
-            placeholder="Masalan: 3-patok NMN-2401 420 ta polo tikdik, 2 ta overlokchi kelmadi, OTK 340 ta oldi…"
+            placeholder="Masalan: 1-patok bugun 320 ta tikildi, OTK 305 ta oldi, 10 ta brak…"
             className="w-full resize-none rounded-lg border border-ip bg-osmon/50 focus:bg-mato focus:border-brend px-3.5 py-3 text-[14px] text-siyoh placeholder:text-kulrang-och transition-colors duration-150"
           />
         </div>
@@ -235,45 +274,24 @@ export function FloorReportView({
             <span>{busy ? "Tekshirilmoqda…" : "Yuborish"}</span>
           </button>
         </div>
-
-        {/* Plain Quick Examples */}
-        <div className="pt-3 border-t border-ip space-y-2">
-          <div className="text-xs text-kulrang">Tez sinab ko'rish:</div>
-          <div className="flex flex-wrap gap-2">
-            {data.presets.slice(0, 3).map((preset) => (
-              <button
-                key={preset.presetId}
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void onSendIngest({
-                    senderName: preset.senderName,
-                    channel: "telegram_text",
-                    text: preset.messageText,
-                  })
-                }
-                className="min-h-[38px] px-3 py-1.5 rounded-md border border-ip hover:border-brend bg-osmon/60 hover:bg-brend-och text-xs font-medium text-siyoh transition-colors duration-150 cursor-pointer disabled:opacity-50"
-              >
-                {preset.titleUz}
-              </button>
-            ))}
-          </div>
-        </div>
       </form>
 
-      {/* 3. Incoming Reports Ledger */}
       <section className="sheet rounded-lg overflow-hidden">
         <div className="px-5 py-3 border-b border-ip bg-osmon/60">
-          <h3 className="text-sm font-bold text-siyoh">Oxirgi xabarlar</h3>
+          <h3 className="text-sm font-bold text-siyoh">Oxirgi haqiqiy xabarlar</h3>
         </div>
 
         {data.recentReports.length === 0 ? (
           <div className="p-8 text-center text-sm text-kulrang">
-            Hali xabar kelmagan. Yuqoridan misol tanlang yoki{" "}
-            <span translate="no" className="font-semibold text-siyoh">
-              @{telegram.botUsername ?? "Textile_1_bot"}
-            </span>{" "}
-            ga gapirib matn yuboring.
+            Hali sehdan xabar kelmagan. Yuqoridan yuboring yoki{" "}
+            {telegram.botUsername ? (
+              <span translate="no" className="font-semibold text-siyoh">
+                @{telegram.botUsername}
+              </span>
+            ) : (
+              "Telegram bot"
+            )}{" "}
+            orqali xabar yozing.
           </div>
         ) : (
           <div className="divide-y divide-ip">
@@ -284,7 +302,16 @@ export function FloorReportView({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-kulrang">
                     <span className="font-semibold text-siyoh">{rep.senderName}</span>
                     <span className="tabular-nums">
-                      {rep.lineId}, <span translate="no">{rep.orderId}</span>
+                      {rep.lineId}
+                      {rep.orderId !== "BIRIKTIRILMAGAN" ? (
+                        <>
+                          , <span translate="no">{rep.orderId}</span>
+                        </>
+                      ) : (
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-osmon border border-ip text-[11px]">
+                          Buyurtma biriktirilmagan
+                        </span>
+                      )}
                     </span>
                   </div>
 
@@ -298,19 +325,27 @@ export function FloorReportView({
 
                   {matchedOrder && <SeamTrack order={matchedOrder} variant="compact" />}
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <span className="text-xs font-semibold text-joyida tabular-nums">
-                      Ishbay haqi: {fmtNum(rep.parsed.brigadirPieceRateEarnedUzs)} so'm
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onOpenOrder(rep.orderId)}
-                      className="min-h-[38px] inline-flex items-center gap-1 px-2 text-xs font-semibold text-brend hover:underline cursor-pointer"
-                    >
-                      <span>Buyurtmani ko'rish</span>
-                      <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  {(rep.parsed.brigadirPieceRateEarnedUzs > 0 || matchedOrder) && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      {rep.parsed.brigadirPieceRateEarnedUzs > 0 ? (
+                        <span className="text-xs font-semibold text-joyida tabular-nums">
+                          Ishbay haqi: {fmtNum(rep.parsed.brigadirPieceRateEarnedUzs)} so&apos;m
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      {matchedOrder && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenOrder(rep.orderId)}
+                          className="min-h-[38px] inline-flex items-center gap-1 px-2 text-xs font-semibold text-brend hover:underline cursor-pointer"
+                        >
+                          <span>Buyurtmani ko&apos;rish</span>
+                          <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </article>
               );
             })}

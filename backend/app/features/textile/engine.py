@@ -1,18 +1,20 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
-from app.features.textile.dataset import USD_TO_UZS
 from app.features.textile.schemas import (
     ActionScenario,
     BalanceAlert,
     CashflowWeekBucket,
     DashboardKpi,
+    FactorySettings,
     OrderStatus,
     OrderSummary,
     SimulationRequest,
     SkillLoadItem,
     StageName,
+    SubcontractorPartner,
 )
 
 SHIFT_HOURS = 8.0
@@ -22,8 +24,21 @@ TEMP_OVERLOCK_DAILY_COST_USD = 22.0
 TEMP_RASPASHIVKA_DAILY_COST_USD = 24.0
 SUBCONTRACT_DEFAULT_UNIT_COST_USD = 0.75
 BLOCKER_EXPEDITE_COST_USD = 95.0
-BASE_WEEKLY_OPS_AND_PAYROLL_USD = [12_400.0, 14_800.0, 11_900.0, 15_200.0]
-PAYROLL_EVENTS_UZS_MLN = [24.0, 96.0, 22.0, 98.0]
+
+_UZ_MONTHS = (
+    "yan",
+    "fev",
+    "mar",
+    "apr",
+    "may",
+    "iyn",
+    "iyl",
+    "avg",
+    "sen",
+    "okt",
+    "noy",
+    "dek",
+)
 
 
 def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
@@ -34,7 +49,7 @@ def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
     qc_passed_qty = int(raw["qc_passed_qty"])
     defect_qty = int(raw["defect_qty"])
     packed_qty = int(raw["packed_qty"])
-    smv = max(1.0, float(raw["smv_minutes"]))
+    smv = max(0.5, float(raw["smv_minutes"]))
     assigned_workers = max(1, int(raw["assigned_workers"]))
     present_workers = max(1, int(raw["present_workers"]))
     absent_overlock = int(raw["absent_overlock"])
@@ -46,7 +61,6 @@ def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
     piece_rate_uzs = int(raw["piece_rate_uzs"])
     blocker_reason = str(raw.get("blocker_reason", "") or "")
 
-    # Effective line capacity via SMV (Standard Minute Value)
     skill_penalty = max(0.55, 1.0 - (absent_overlock * 0.08 + absent_raspashivka * 0.07))
     daily_minutes = present_workers * SHIFT_HOURS * 60.0 * DEFAULT_LINE_EFFICIENCY * skill_penalty
     daily_capacity_qty = max(25, round(daily_minutes / smv))
@@ -57,11 +71,9 @@ def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
     projected_days_to_finish = round((remaining_qty / daily_capacity_qty) + blocker_days, 1)
     projected_delay_days = round(max(0.0, projected_days_to_finish - deadline_days), 1)
 
-    # Inter-stage balance discrepancy ("Pripiska" or hidden unlogged defects)
     balance_discrepancy_qty = max(0, sewn_qty - (qc_passed_qty + defect_qty))
     packing_backlog = max(0, qc_passed_qty - packed_qty)
 
-    # Bottleneck stage identification
     bottleneck_stage: StageName = "Tikish"
     if any(w in blocker_reason.lower() for w in material_words):
         bottleneck_stage = "Xomashyo"
@@ -72,7 +84,6 @@ def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
     elif packing_backlog >= 350:
         bottleneck_stage = "Qadoqlash"
 
-    # Money-at-Risk (Light financial risk: delay penalty + hidden/actual defect loss)
     unit_value_usd = order_value_usd / max(1, total_qty)
     penalty_risk_usd = round(
         projected_delay_days * order_value_usd * (daily_penalty_pct / 100.0),
@@ -84,7 +95,6 @@ def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
     )
     money_at_risk_usd = round(penalty_risk_usd + defect_loss_usd, 2)
 
-    # Traffic-light status
     if projected_delay_days >= 1.5 or balance_discrepancy_qty >= 50 or money_at_risk_usd >= 900.0:
         status: OrderStatus = "RED"
     elif projected_delay_days >= 0.4 or balance_discrepancy_qty >= 20 or packing_backlog >= 350:
@@ -148,7 +158,7 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
                     message_uz=(
                         f"{order.line_id} ({order.order_id}) da hisob chiqmayapti: tikuvchilar {order.sewn_qty} ta "
                         f"tikdik degan, lekin OTK va brak bilan jami {order.qc_passed_qty + order.defect_qty} ta chiqdi — "
-                        f"{order.balance_discrepancy_qty} ta kiyim qayerda? (Yashirin brak yoki qo'shib yozilgan!)"
+                        f"{order.balance_discrepancy_qty} ta kiyim hisobda ko'rinmayapti."
                     ),
                 )
             )
@@ -166,7 +176,7 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
                     financial_impact_usd=round(diff * unit_val * 0.5, 2),
                     message_uz=(
                         f"{order.line_id} ({order.order_id}): bichilgan matodan ({order.cut_qty} ta) "
-                        f"ko'ra tikilgani ({order.sewn_qty} ta) {diff} taga ko'p chiqyapti — bichish hisobini tekshiring!"
+                        f"ko'ra tikilgani ({order.sewn_qty} ta) {diff} taga ko'p chiqyapti — bichish hisobini tekshiring."
                     ),
                 )
             )
@@ -212,7 +222,7 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
 
 
 def compute_skill_load(raw_skills: list[dict[str, Any]]) -> list[SkillLoadItem]:
-    """Compute factory-wide operator deficit and utilization percentage."""
+    """Compute factory-wide operator deficit and utilization percentage from real skill rows."""
     items: list[SkillLoadItem] = []
     for row in raw_skills:
         req = max(1, int(row["required_count"]))
@@ -227,7 +237,7 @@ def compute_skill_load(raw_skills: list[dict[str, Any]]) -> list[SkillLoadItem]:
             status = "GREEN"
         items.append(
             SkillLoadItem(
-                skill_code=row["skill_code"],
+                skill_code=str(row["skill_code"]),
                 skill_label_uz=str(row["skill_label_uz"]),
                 required_count=req,
                 present_count=pres,
@@ -239,20 +249,30 @@ def compute_skill_load(raw_skills: list[dict[str, Any]]) -> list[SkillLoadItem]:
     return items
 
 
+def _build_dynamic_week_labels(start_date: date | None = None) -> list[str]:
+    base = start_date or date.today()
+    labels: list[str] = []
+    for idx in range(4):
+        w_start = base + timedelta(days=idx * 7)
+        w_end = w_start + timedelta(days=6)
+        m1 = _UZ_MONTHS[w_start.month - 1]
+        m2 = _UZ_MONTHS[w_end.month - 1]
+        span = (
+            f"{w_start.day}–{w_end.day} {m1}"
+            if w_start.month == w_end.month
+            else f"{w_start.day} {m1}–{w_end.day} {m2}"
+        )
+        labels.append(f"{idx + 1}-hafta ({span})")
+    return labels
+
+
 def compute_cashflow_30d(
     orders: list[OrderSummary],
+    settings: FactorySettings,
     override_order: tuple[str, float, float] | None = None,
 ) -> list[CashflowWeekBucket]:
-    """Compute 4-week (30-day) inflow vs 15-day piece-rate payroll cashflow & cash gaps.
-
-    override_order: optional (order_id, new_delay_days, new_penalty_usd) for What-If simulation.
-    """
-    week_labels = [
-        "1-hafta (4–10 dekabr)",
-        "2-hafta (11–17 dek · Oylik kuni)",
-        "3-hafta (18–24 dekabr)",
-        "4-hafta (25–31 dek · Oylik kuni)",
-    ]
+    """Compute 4-week real inflow vs factory weekly operational/payroll cashflow."""
+    week_labels = _build_dynamic_week_labels()
     planned_inflow = [0.0, 0.0, 0.0, 0.0]
     projected_inflow = [0.0, 0.0, 0.0, 0.0]
 
@@ -271,23 +291,26 @@ def compute_cashflow_30d(
         net_inflow = max(0.0, order.order_value_usd - penalty)
         projected_inflow[shifted_week] += net_inflow
 
+    outflow_weekly = float(settings.weekly_payroll_ops_usd)
+    rate_uzs = settings.currency_rate_uzs
+    payroll_uzs_mln = round((outflow_weekly * rate_uzs) / 1_000_000.0, 1)
+
     buckets: list[CashflowWeekBucket] = []
-    running_cash_usd = 2_400.0
+    running_cash_usd = float(settings.starting_cash_usd)
     for idx in range(4):
-        outflow = BASE_WEEKLY_OPS_AND_PAYROLL_USD[idx]
-        running_cash_usd = running_cash_usd + projected_inflow[idx] - outflow
+        running_cash_usd = running_cash_usd + projected_inflow[idx] - outflow_weekly
         cash_gap_usd = round(max(0.0, -running_cash_usd), 2)
-        cash_gap_uzs_mln = round((cash_gap_usd * USD_TO_UZS) / 1_000_000.0, 1)
+        cash_gap_uzs_mln = round((cash_gap_usd * rate_uzs) / 1_000_000.0, 1)
         buckets.append(
             CashflowWeekBucket(
                 week_label=week_labels[idx],
                 planned_inflow_usd=round(planned_inflow[idx], 2),
                 projected_inflow_usd=round(projected_inflow[idx], 2),
-                outflow_payroll_and_ops_usd=outflow,
+                outflow_payroll_and_ops_usd=round(outflow_weekly, 2),
                 net_balance_usd=round(running_cash_usd, 2),
                 cash_gap_usd=cash_gap_usd,
                 cash_gap_uzs_mln=cash_gap_uzs_mln,
-                payroll_event_uzs_mln=PAYROLL_EVENTS_UZS_MLN[idx],
+                payroll_event_uzs_mln=payroll_uzs_mln,
                 is_cash_gap=cash_gap_usd > 0.0,
             )
         )
@@ -298,8 +321,10 @@ def simulate_intervention_math(
     order: OrderSummary,
     req: SimulationRequest,
     all_orders: list[OrderSummary],
+    settings: FactorySettings,
+    subcontractors: list[SubcontractorPartner] | None = None,
 ) -> dict[str, Any]:
-    """Pure deterministic What-If calculation with zero LLM hallucination."""
+    """Pure deterministic What-If calculation grounded in real order & factory numbers."""
     new_present = order.present_workers + req.extra_overlock + req.extra_raspashivka
     new_absent_overlock = max(0, order.absent_overlock - req.extra_overlock)
     new_absent_rasp = max(0, order.absent_raspashivka - req.extra_raspashivka)
@@ -320,14 +345,19 @@ def simulate_intervention_math(
     after_delay_days = round(max(0.0, new_days_to_finish - order.deadline_days), 1)
     days_saved = round(max(0.0, order.projected_delay_days - after_delay_days), 1)
 
-    # Intervention cost calculation
+    unit_sub_cost = (
+        subcontractors[0].cost_per_unit_usd
+        if subcontractors and subcontractors[0].cost_per_unit_usd > 0
+        else SUBCONTRACT_DEFAULT_UNIT_COST_USD
+    )
+
     work_days_span = max(1.0, min(float(order.deadline_days), new_days_to_finish))
     overtime_cost = req.overtime_hours * new_present * OVERTIME_HOURLY_COST_PER_WORKER_USD * work_days_span
     worker_cost = (
         req.extra_overlock * TEMP_OVERLOCK_DAILY_COST_USD
         + req.extra_raspashivka * TEMP_RASPASHIVKA_DAILY_COST_USD
     ) * work_days_span
-    subcontract_cost = offloaded_qty * SUBCONTRACT_DEFAULT_UNIT_COST_USD
+    subcontract_cost = offloaded_qty * unit_sub_cost
     blocker_cost = BLOCKER_EXPEDITE_COST_USD if (req.resolve_blocker and has_material_blocker) else 0.0
     intervention_cost_usd = round(overtime_cost + worker_cost + subcontract_cost + blocker_cost, 2)
 
@@ -346,9 +376,10 @@ def simulate_intervention_math(
     else:
         after_status = "GREEN"
 
-    before_cf = compute_cashflow_30d(all_orders)
+    before_cf = compute_cashflow_30d(all_orders, settings)
     after_cf = compute_cashflow_30d(
         all_orders,
+        settings,
         override_order=(order.order_id, after_delay_days, after_penalty_usd),
     )
     before_gap = max((w.cash_gap_uzs_mln for w in before_cf), default=0.0)
@@ -374,10 +405,34 @@ def simulate_intervention_math(
 def build_costed_scenarios(
     order: OrderSummary,
     all_orders: list[OrderSummary],
+    settings: FactorySettings,
+    subcontractors: list[SubcontractorPartner] | None = None,
 ) -> list[ActionScenario]:
-    """Generate 3 deterministic, costed Uzbek operational scenarios for a risky order."""
+    """Generate 3 costed Uzbek operational scenarios grounded in actual orders & partners."""
     needs_blocker_fix = (
         "zamok" in order.blocker_reason.lower() or "mato" in order.blocker_reason.lower()
+    )
+
+    donor_order = next(
+        (o for o in all_orders if o.status == "GREEN" and o.line_id != order.line_id),
+        None,
+    )
+    donor_phrase = (
+        f"Ishi me'yorida ketayotgan {donor_order.line_id} dan"
+        if donor_order
+        else "Bo'sh turgan liniyadan"
+    )
+    donor_title = (
+        f"{donor_order.line_id} dan yordamga tikuvchi o'tkazish"
+        if donor_order
+        else "Bo'sh liniyadan yordamga tikuvchi o'tkazish"
+    )
+
+    partner = subcontractors[0] if subcontractors else None
+    partner_phrase = (
+        f"Hamkor {partner.name} ga"
+        if partner
+        else "Hamkor tikuv sehiga"
     )
 
     p_overtime = SimulationRequest(
@@ -386,7 +441,7 @@ def build_costed_scenarios(
         extra_overlock=min(1, order.absent_overlock),
         resolve_blocker=needs_blocker_fix,
     )
-    res_ot = simulate_intervention_math(order, p_overtime, all_orders)
+    res_ot = simulate_intervention_math(order, p_overtime, all_orders, settings, subcontractors)
 
     p_realloc = SimulationRequest(
         order_id=order.order_id,
@@ -395,22 +450,22 @@ def build_costed_scenarios(
         overtime_hours=1.5,
         resolve_blocker=needs_blocker_fix,
     )
-    res_re = simulate_intervention_math(order, p_realloc, all_orders)
+    res_re = simulate_intervention_math(order, p_realloc, all_orders, settings, subcontractors)
 
-    sub_qty = min(order.remaining_qty, max(350, int(order.remaining_qty * 0.35)))
+    sub_qty = min(order.remaining_qty, max(100, int(order.remaining_qty * 0.35)))
     p_sub = SimulationRequest(
         order_id=order.order_id,
         subcontract_qty=sub_qty,
         resolve_blocker=needs_blocker_fix,
     )
-    res_sub = simulate_intervention_math(order, p_sub, all_orders)
+    res_sub = simulate_intervention_math(order, p_sub, all_orders, settings, subcontractors)
 
     return [
         ActionScenario(
             scenario_id="REALLOCATE",
-            title_uz="1-liniyadan yordamga tikuvchi o'tkazish (eng arzon yo'l)",
+            title_uz=donor_title,
             description_uz=(
-                f"Ishi bemalol ketayotgan 1-liniyadan {p_realloc.extra_overlock} ta overlokchi va "
+                f"{donor_phrase} {p_realloc.extra_overlock} ta overlokchi va "
                 f"{p_realloc.extra_raspashivka} ta raspashivkachini {order.line_id} ga yordamga qo'yish "
                 f"(+1.5 soat ishlash). Buyurtma {res_re['days_saved']} kun tezroq bitadi."
             ),
@@ -436,10 +491,10 @@ def build_costed_scenarios(
         ),
         ActionScenario(
             scenario_id="SUBCONTRACT",
-            title_uz="Bir qismini ishonchli hamkor sehga berish",
+            title_uz="Bir qismini hamkor sehga berish",
             description_uz=(
-                f"O'zimiz tekshirgan Chortoq/Kosonsoy hamkor sehiga {sub_qty} ta kiyimni tikishga berish "
-                f"(sifat 98%+). Shu bilan {res_sub['days_saved']} kun vaqt yutasiz."
+                f"{partner_phrase} {sub_qty} ta kiyimni tikishga berish. "
+                f"Shu bilan {res_sub['days_saved']} kun vaqt yutasiz."
             ),
             extra_cost_usd=res_sub["intervention_cost_usd"],
             penalty_saved_usd=res_sub["penalty_saved_usd"],
@@ -454,7 +509,7 @@ def compute_dashboard_kpi(
     orders: list[OrderSummary],
     cashflow: list[CashflowWeekBucket],
 ) -> DashboardKpi:
-    """Aggregate top-level executive KPIs."""
+    """Aggregate top-level executive KPIs cleanly including when orders list is empty."""
     red = sum(1 for o in orders if o.status == "RED")
     yellow = sum(1 for o in orders if o.status == "YELLOW")
     green = sum(1 for o in orders if o.status == "GREEN")
@@ -463,7 +518,7 @@ def compute_dashboard_kpi(
     peak_bucket = max(cashflow, key=lambda w: w.cash_gap_uzs_mln, default=None)
     total_assigned = sum(o.assigned_workers for o in orders)
     total_present = sum(o.present_workers for o in orders)
-    eff = round((total_present / max(1, total_assigned)) * 100.0, 1)
+    eff = round((total_present / total_assigned) * 100.0, 1) if total_assigned > 0 else 0.0
 
     return DashboardKpi(
         total_orders=len(orders),

@@ -97,6 +97,66 @@ CREATE TABLE IF NOT EXISTS textile_manager_chats (
     display_name TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS manager_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    display_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    telegram_chat_id INTEGER UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS manager_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES manager_users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_manager_sessions_expires_at ON manager_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS telegram_login_codes (
+    code_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES manager_users(id) ON DELETE CASCADE,
+    chat_id INTEGER NOT NULL,
+    expires_at TEXT NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS telegram_link_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES manager_users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS textile_factory_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    factory_name TEXT NOT NULL,
+    currency_rate_uzs INTEGER NOT NULL,
+    starting_cash_usd REAL NOT NULL DEFAULT 0.0,
+    weekly_payroll_ops_usd REAL NOT NULL DEFAULT 0.0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS textile_subcontractors (
+    partner_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    district TEXT NOT NULL DEFAULT '',
+    specialty TEXT NOT NULL DEFAULT '',
+    free_daily_capacity_qty INTEGER NOT NULL DEFAULT 0,
+    quality_score_aql TEXT NOT NULL DEFAULT '',
+    cost_per_unit_usd REAL NOT NULL DEFAULT 0.0,
+    verified_by_cluster INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS textile_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -111,8 +171,9 @@ def get_db() -> Iterator[sqlite3.Connection]:
     settings = get_settings()
     conn = sqlite3.connect(settings.db_path, timeout=5.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode = WAL;")
-    conn.execute("PRAGMA synchronous = NORMAL;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA temp_store = MEMORY;")
     try:
         yield conn
         conn.commit()

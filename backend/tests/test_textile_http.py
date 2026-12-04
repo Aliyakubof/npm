@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-import base64
 from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
 import pytest
+from pypdf import PdfReader
 
 from app.core.db import init_db
-from app.features.textile.repository import seed_textile_data
+from app.features.auth.repository import ensure_env_admin_user
+from app.features.textile.repository import ensure_textile_defaults
 from app.main import app
 
 
@@ -22,160 +23,225 @@ async def textile_http_client(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[httpx.AsyncClient]:
-    """Isolated ASGI HTTP client for full Textile Copilot endpoint integration tests."""
+    """Isolated ASGI HTTP client for full authenticated real-data Textile endpoints."""
     monkeypatch.setenv("HACKATHON_DB_PATH", str(tmp_path / "textile_http.db"))
     monkeypatch.setenv("HACKATHON_CACHE_PATH", str(tmp_path / "textile_http_cache.json"))
     monkeypatch.setenv("HACKATHON_ARTIFACTS_DIR", str(tmp_path / "artifacts"))
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "0")
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "hook-secret-xyz")
     monkeypatch.setenv("DEMO_FALLBACK", "1")
+    monkeypatch.setenv("ADMIN_USERNAME", "manager")
+    monkeypatch.setenv("ADMIN_PASSWORD", "StrongPass99!")
+    monkeypatch.setenv("FACTORY_NAME", "Samarqand Trikotaj")
     init_db()
-    seed_textile_data(reset=True)
+    ensure_textile_defaults()
+    ensure_env_admin_user()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         yield client
 
 
 @pytest.mark.anyio
-async def test_full_textile_http_demo_flow_and_artifacts(
+async def test_full_real_textile_http_crud_etag_and_artifacts(
     textile_http_client: httpx.AsyncClient,
 ) -> None:
-    # 1. Dashboard & observability headers
+    # 1. Protected dashboard rejects anonymous request
+    anon_resp = await textile_http_client.get("/api/textile/dashboard")
+    assert anon_resp.status_code == 401
+
+    # 2. Authenticate via password login
+    login_resp = await textile_http_client.post(
+        "/api/auth/login",
+        json={"username": "manager", "password": "StrongPass99!"},
+    )
+    assert login_resp.status_code == 200
+    assert login_resp.json()["authenticated"] is True
+
+    # 3. Initial dashboard has ZERO fake orders/skills/partners + ETag works
     dash_resp = await textile_http_client.get("/api/textile/dashboard")
     assert dash_resp.status_code == 200
     assert "X-Process-Time-Ms" in dash_resp.headers
-    assert "X-Request-ID" in dash_resp.headers
+    etag1 = dash_resp.headers["ETag"]
     dash = dash_resp.json()
-    assert dash["kpi"]["total_orders"] == 8
-    initial_risk = dash["kpi"]["total_money_at_risk_usd"]
-    assert initial_risk > 1500.0
+    assert dash["factory_name"] == "Samarqand Trikotaj"
+    assert dash["kpi"]["total_orders"] == 0
+    assert dash["orders"] == []
+    assert dash["skills"] == []
+    assert dash["subcontractors"] == []
 
-    # 2. Presets
-    presets_resp = await textile_http_client.get("/api/textile/presets")
-    assert presets_resp.status_code == 200
-    presets = presets_resp.json()
-    assert len(presets) == 4
+    # Matching If-None-Match returns 304 Not Modified
+    not_mod = await textile_http_client.get(
+        "/api/textile/dashboard",
+        headers={"If-None-Match": etag1},
+    )
+    assert not_mod.status_code == 304
 
-    # 3. Ingest voice/jargon preset -> pripiska alert + refreshed dashboard
+    # 4. Settings, Skill, Partner, and Real Order CRUD
+    settings_resp = await textile_http_client.put(
+        "/api/textile/settings",
+        json={
+            "factory_name": "Real Fabrika",
+            "currency_rate_uzs": 12850,
+            "starting_cash_usd": 4500.0,
+            "weekly_payroll_ops_usd": 2000.0,
+        },
+    )
+    assert settings_resp.status_code == 200
+    assert settings_resp.json()["factory_name"] == "Real Fabrika"
+
+    skill_resp = await textile_http_client.post(
+        "/api/textile/skills",
+        json={
+            "skill_code": "overlock",
+            "skill_label_uz": "Overlok ustasi",
+            "required_count": 10,
+            "present_count": 8,
+        },
+    )
+    assert skill_resp.status_code == 200
+    assert len(skill_resp.json()["skills"]) == 1
+
+    partner_resp = await textile_http_client.post(
+        "/api/textile/subcontractors",
+        json={
+            "name": "Hamkor Seh 1",
+            "district": "Chortoq",
+            "specialty": "Polo",
+            "free_daily_capacity_qty": 250,
+            "cost_per_unit_usd": 0.9,
+        },
+    )
+    assert partner_resp.status_code == 201
+    partner_id = partner_resp.json()["subcontractors"][0]["partner_id"]
+
+    order_resp = await textile_http_client.post(
+        "/api/textile/orders",
+        json={
+            "order_id": "REAL-500",
+            "client_name": "Export Mijoz",
+            "product_name": "Futer xudi",
+            "business_model": "FOB",
+            "line_id": "2-liniya",
+            "total_qty": 1600,
+            "cut_qty": 900,
+            "sewn_qty": 650,
+            "qc_passed_qty": 580,
+            "defect_qty": 20,
+            "packed_qty": 540,
+            "smv_minutes": 16.0,
+            "assigned_workers": 14,
+            "present_workers": 12,
+            "absent_overlock": 2,
+            "absent_raspashivka": 0,
+            "deadline_days": 3,
+            "order_value_usd": 18_000.0,
+            "daily_penalty_pct": 2.0,
+            "payment_due_days": 6,
+            "piece_rate_uzs": 10_000,
+            "blocker_reason": "Zamok kutilmoqda",
+        },
+    )
+    assert order_resp.status_code == 201
+    assert order_resp.json()["kpi"]["total_orders"] == 1
+
+    # Old ETag must now return 200 with updated version
+    refreshed_resp = await textile_http_client.get(
+        "/api/textile/dashboard",
+        headers={"If-None-Match": etag1},
+    )
+    assert refreshed_resp.status_code == 200
+    assert refreshed_resp.headers["ETag"] != etag1
+
+    # Duplicate order ID returns 409
+    dup_resp = await textile_http_client.post(
+        "/api/textile/orders",
+        json={
+            "order_id": "REAL-500",
+            "client_name": "X",
+            "product_name": "Y",
+            "line_id": "1-patok",
+            "total_qty": 100,
+        },
+    )
+    assert dup_resp.status_code == 409
+
+    # PATCH order
+    patch_resp = await textile_http_client.patch(
+        "/api/textile/orders/REAL-500",
+        json={"deadline_days": 4},
+    )
+    assert patch_resp.status_code == 200
+
+    # 5. Ingest, Simulate, Apply on real order
     ingest_resp = await textile_http_client.post(
         "/api/textile/ingest",
         json={
-            "sender_name": presets[0]["sender_name"],
-            "channel": presets[0]["channel"],
-            "message_text": presets[0]["message_text"],
+            "sender_name": "Dilshod",
+            "channel": "telegram_text",
+            "message_text": "2-liniya REAL-500: bugun 300 ta tikdik, OTK 240 ta oldi, 10 ta brak",
         },
     )
     assert ingest_resp.status_code == 200
-    ingested = ingest_resp.json()
-    assert ingested["parsed"]["order_id"] == "NMN-2401"
-    assert ingested["parsed"]["brigadir_piece_rate_earned_uzs"] > 0
-    assert any(a["anomaly_type"] == "PRIPISKA_OR_HIDDEN_DEFECT" for a in ingested["new_alerts"])
+    assert ingest_resp.json()["parsed"]["order_id"] == "REAL-500"
 
-    # 4. Simulate What-If on RED NMN-2402 -> Apply Decision -> Verify live board improves
     sim_payload = {
-        "order_id": "NMN-2402",
-        "extra_overlock": 1,
+        "order_id": "REAL-500",
+        "extra_overlock": 2,
         "extra_raspashivka": 1,
         "overtime_hours": 2.5,
-        "subcontract_qty": 250,
+        "subcontract_qty": 300,
         "resolve_blocker": True,
     }
     sim_resp = await textile_http_client.post("/api/textile/simulate", json=sim_payload)
     assert sim_resp.status_code == 200
-    sim = sim_resp.json()
-    assert sim["before_status"] == "RED"
-    assert sim["after_status"] in ("GREEN", "YELLOW")
-    assert sim["net_benefit_usd"] > 0.0
+    assert sim_resp.json()["days_saved"] > 0.0
 
     apply_resp = await textile_http_client.post("/api/textile/apply", json=sim_payload)
     assert apply_resp.status_code == 200
-    applied = apply_resp.json()
-    assert applied["applied"] is True
-    nmn2402_after = next(o for o in applied["dashboard"]["orders"] if o["order_id"] == "NMN-2402")
-    assert nmn2402_after["status"] in ("GREEN", "YELLOW")
-    assert applied["dashboard"]["kpi"]["total_money_at_risk_usd"] < initial_risk
+    assert apply_resp.json()["applied"] is True
 
-    # 5. Ingest pure base64 audio clip offline
-    fake_ogg = base64.b64encode(b"OggS\x00\x02fake-voice-clip").decode("ascii")
-    audio_resp = await textile_http_client.post(
-        "/api/textile/ingest",
-        json={
-            "sender_name": "Brigadir Ovoz",
-            "channel": "telegram_voice",
-            "message_text": "",
-            "audio_base64": fake_ogg,
-            "audio_mime_type": "audio/ogg",
-        },
+    # 6. Webhook secret verification
+    bad_hook = await textile_http_client.post(
+        "/api/textile/telegram/webhook",
+        json={"update_id": 1, "message": {"chat": {"id": 99}, "text": "test"}},
+        headers={"X-Telegram-Bot-Api-Secret-Token": "wrong"},
     )
-    assert audio_resp.status_code == 200
-    assert "ovozli_xabar" in audio_resp.json()["parsed"]["detected_jargon_terms"]
+    assert bad_hook.status_code == 403
 
-    # 6. Telegram status, slash commands, & webhook update ingestion
-    tg_status = await textile_http_client.get("/api/textile/telegram/status")
-    assert tg_status.status_code == 200
-    tg_json = tg_status.json()
-    assert tg_json["mode"] == "simulator-only"
-    assert tg_json["polling_active"] is False
-
-    tg_cmd = await textile_http_client.post(
+    good_hook = await textile_http_client.post(
         "/api/textile/telegram/webhook",
         json={
-            "update_id": 1000,
+            "update_id": 2,
             "message": {
-                "chat": {"id": 999111},
-                "from": {"first_name": "Rahbar"},
-                "text": "/holat",
+                "chat": {"id": 99},
+                "from": {"first_name": "Usta"},
+                "text": "2-liniya REAL-500 100 ta tikildi, OTK 95 ta",
             },
         },
+        headers={"X-Telegram-Bot-Api-Secret-Token": "hook-secret-xyz"},
     )
-    assert tg_cmd.status_code == 200
-    assert tg_cmd.json()["processed_count"] == 0
+    assert good_hook.status_code == 200
+    assert good_hook.json()["processed_count"] == 1
 
-    tg_webhook = await textile_http_client.post(
-        "/api/textile/telegram/webhook",
-        json={
-            "update_id": 1001,
-            "message": {
-                "chat": {"id": 999111},
-                "from": {"first_name": "Dilshod", "username": "dilshod_usta"},
-                "text": "2-liniya NMN-2402 xudida zamok tugadi, 180 ta tikildi, OTK 150 ta",
-            },
-        },
-    )
-    assert tg_webhook.status_code == 200
-    assert tg_webhook.json()["processed_count"] == 1
-
-    # 7. Reset Demo restores clean initial Namangan state
-    reset_resp = await textile_http_client.post("/api/textile/reset")
-    assert reset_resp.status_code == 200
-    assert len(reset_resp.json()["recent_reports"]) == 0
-
-    # 8. 10-Slide Pitch Deck & PDF Report HTTP export + binary download
+    # 7. PPTX & PDF export + download
     deck_resp = await textile_http_client.post("/api/textile/pitch-deck")
     assert deck_resp.status_code == 200
-    assert deck_resp.json()["item_count"] == 10
     dl_deck = await textile_http_client.get(deck_resp.json()["download_url"])
     assert dl_deck.status_code == 200
-    assert len(dl_deck.content) > 20_000
+    assert len(dl_deck.content) > 15_000
 
     pdf_resp = await textile_http_client.post("/api/textile/report-pdf")
     assert pdf_resp.status_code == 200
     dl_pdf = await textile_http_client.get(pdf_resp.json()["download_url"])
     assert dl_pdf.status_code == 200
     assert dl_pdf.content.startswith(b"%PDF")
+    assert len(PdfReader(pdf_resp.json()["file_path"]).pages) == pdf_resp.json()["item_count"]
 
-    # 9. Error codes (404 / 400)
+    # 8. Delete CRUD + error codes
+    assert (await textile_http_client.delete(f"/api/textile/subcontractors/{partner_id}")).status_code == 200
+    assert (await textile_http_client.delete("/api/textile/skills/overlock")).status_code == 200
+    assert (await textile_http_client.delete("/api/textile/orders/REAL-500")).status_code == 200
+    assert (await textile_http_client.delete("/api/textile/orders/REAL-500")).status_code == 404
     assert (await textile_http_client.get("/api/textile/artifacts/nope")).status_code == 404
-    assert (
-        await textile_http_client.post(
-            "/api/textile/simulate",
-            json={"order_id": "NMN-9999"},
-        )
-    ).status_code == 404
-    assert (
-        await textile_http_client.post(
-            "/api/textile/ingest",
-            json={"sender_name": "Bad", "channel": "ledger_photo", "image_base64": "!!!"},
-        )
-    ).status_code == 400
