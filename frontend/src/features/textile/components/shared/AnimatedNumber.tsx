@@ -7,10 +7,11 @@ interface AnimatedNumberProps {
   durationMs?: number;
 }
 
+/** Displays numbers immediately on load and smoothly interpolates subsequent live changes. */
 export function AnimatedNumber({
   value,
   decimals = 0,
-  durationMs = 520,
+  durationMs = 420,
 }: AnimatedNumberProps): React.JSX.Element {
   const [displayValue, setDisplayValue] = useState<number>(value);
   const currentRef = useRef<number>(value);

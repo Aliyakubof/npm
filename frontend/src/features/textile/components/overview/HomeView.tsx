@@ -1,14 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Check,
-  Loader2,
-  Lock,
-  ShieldAlert,
-  Sparkles,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { applyWhatIfDecision, runWhatIfSimulation } from "../../api";
 import { fmtNum } from "../../i18n";
 import type {
@@ -62,9 +53,8 @@ export function HomeView({
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   const [selectedPayload, setSelectedPayload] = useState<SimulationRequestPayload | null>(null);
   const [simResult, setSimResult] = useState<SimulationResult | null>(null);
-  const [flashSuccess, setFlashSuccess] = useState<boolean>(false);
 
-  const panelRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const simSeqRef = useRef<number>(0);
 
   const selectedOrder =
@@ -183,8 +173,6 @@ export function HomeView({
     try {
       const res = await applyWhatIfDecision(payload);
       setSimResult(res.simulation);
-      setFlashSuccess(true);
-      window.setTimeout(() => setFlashSuccess(false), 900);
       onDecisionApplied(res.dashboard, selectedOrder.id);
     } catch (err) {
       onNotice?.(
@@ -210,101 +198,79 @@ export function HomeView({
       : []);
 
   return (
-    <div className="space-y-6">
-      {/* 1. Only 3 Crystal-Clear Bright KPI Numbers */}
+    <div className="space-y-5">
+      {/* 1. Unified Summary Strip */}
       <section
         aria-label="Asosiy raqamlar"
-        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+        className="sheet rounded-lg grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-ip"
       >
-        <article className="bright-card bright-card-hover rounded-2xl p-5 sm:p-6 stagger-1 border-t-4 border-t-xavf flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[13px] font-semibold text-kulrang">Xavfli buyurtmalar</div>
-            <div className="mt-2 text-[34px] leading-none font-bold tracking-tight text-siyoh tabular-nums">
-              <AnimatedNumber value={data.kpi.redCount} />
-              <span className="ml-1.5 text-sm font-medium text-kulrang">
-                / {data.kpi.totalOrders} ta
-              </span>
-            </div>
+        <div className="px-5 py-4 sm:py-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-kulrang">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-xavf" />
+            <span>Xavfli buyurtmalar</span>
           </div>
-          <span
-            aria-hidden="true"
-            className="h-10 w-10 rounded-xl bg-xavf-och text-xavf border border-xavf-chegara flex items-center justify-center shrink-0"
-          >
-            <ShieldAlert className="h-5 w-5" />
-          </span>
-        </article>
+          <div className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight text-siyoh tabular-nums">
+            <AnimatedNumber value={data.kpi.redCount} />
+            <span className="ml-1.5 text-sm font-normal text-kulrang-och">
+              / {data.kpi.totalOrders} ta
+            </span>
+          </div>
+        </div>
 
-        <article className="bright-card bright-card-hover rounded-2xl p-5 sm:p-6 stagger-2 border-t-4 border-t-brend flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[13px] font-semibold text-kulrang">Jarima va brak xavfi</div>
-            <div className="mt-2 text-[34px] leading-none font-bold tracking-tight text-brend tabular-nums">
-              $<AnimatedNumber value={data.kpi.totalMoneyAtRiskUsd} />
-            </div>
+        <div className="px-5 py-4 sm:py-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-kulrang">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brend" />
+            <span>Jarima va brak xavfi</span>
           </div>
-          <span
-            aria-hidden="true"
-            className="h-10 w-10 rounded-xl bg-brend-och text-brend border border-brend-chegara flex items-center justify-center shrink-0"
-          >
-            <Wallet className="h-5 w-5" />
-          </span>
-        </article>
+          <div className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight text-siyoh tabular-nums">
+            $<AnimatedNumber value={data.kpi.totalMoneyAtRiskUsd} />
+          </div>
+        </div>
 
-        <article className="bright-card bright-card-hover rounded-2xl p-5 sm:p-6 stagger-3 border-t-4 border-t-diqqat flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[13px] font-semibold text-kulrang">
-              Hisobda chiqmayotgan kiyim
-            </div>
-            <div className="mt-2 text-[34px] leading-none font-bold tracking-tight text-diqqat tabular-nums">
-              <AnimatedNumber value={data.kpi.totalPripiskaUnits} />
-              <span className="ml-1.5 text-sm font-medium text-kulrang">dona</span>
-            </div>
+        <div className="px-5 py-4 sm:py-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-kulrang">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-diqqat" />
+            <span>Hisobda chiqmayotgan kiyim</span>
           </div>
-          <span
-            aria-hidden="true"
-            className="h-10 w-10 rounded-xl bg-diqqat-och text-diqqat border border-diqqat-chegara flex items-center justify-center shrink-0"
-          >
-            <AlertTriangle className="h-5 w-5" />
-          </span>
-        </article>
+          <div className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight text-diqqat tabular-nums">
+            <AnimatedNumber value={data.kpi.totalPripiskaUnits} />
+            <span className="ml-1.5 text-sm font-normal text-kulrang-och">dona</span>
+          </div>
+        </div>
       </section>
 
-      {/* 2. Single Urgent Alert Strip */}
+      {/* 2. Priority Alert Row */}
       {topAlert && (
-        <section className="rounded-2xl bg-gradient-to-r from-xavf-och via-mato to-diqqat-och border border-xavf-chegara px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-xs animate-card-rise">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <span
-              aria-hidden="true"
-              className="mt-1.5 h-2.5 w-2.5 rounded-full bg-xavf animate-risk-dot shrink-0"
-            />
-            <p className="text-[14.5px] font-medium text-siyoh leading-relaxed">
-              {topAlert.messageUz}
-            </p>
-          </div>
+        <section className="sheet rounded-lg border-l-4 border-l-xavf px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <p className="text-[14px] text-siyoh leading-relaxed flex-1 min-w-0">
+            <span className="font-bold text-xavf mr-1.5">Diqqat:</span>
+            {topAlert.messageUz}
+          </p>
           <button
             type="button"
             onClick={() => handleFocusAlertOrder(topAlert.orderId)}
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-brend to-brend-indigo hover:from-brend-chuqur hover:to-brend active:scale-[0.98] text-white text-xs sm:text-sm font-bold transition-[background-color,transform] duration-150 cursor-pointer shrink-0 shadow-xs"
+            className="min-h-[40px] px-4 py-2 rounded-md bg-brend hover:bg-brend-chuqur active:translate-y-px text-white text-xs font-semibold transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
           >
             Hal qilish
           </button>
         </section>
       )}
 
-      {/* 3. One-Screen Control Board: Left Order List + Right 1-Click Fix */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Simple Orders List */}
-        <section className="lg:col-span-5 bright-card rounded-2xl overflow-hidden animate-card-rise">
-          <div className="px-5 py-3.5 border-b border-ip bg-gradient-to-r from-brend-och/60 to-mato flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[16px] font-bold text-siyoh">Buyurtmalar</h2>
-            <div className="inline-flex rounded-xl bg-osmon-chuqur p-1 text-xs">
+      {/* 3. Unified Master-Detail Workspace Sheet */}
+      <section className="sheet rounded-lg overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-ip items-start">
+        {/* Left: Clean Orders Ledger */}
+        <div className="lg:col-span-5">
+          <div className="px-5 py-3 border-b border-ip flex items-center justify-between gap-2 bg-osmon/60">
+            <h2 className="text-sm font-bold text-siyoh">Buyurtmalar</h2>
+            <div className="flex items-center gap-1 text-xs">
               <button
                 type="button"
                 aria-pressed={!onlyRisky}
                 onClick={() => setOnlyRisky(false)}
-                className={`min-h-[38px] px-3 py-1 rounded-lg font-semibold transition-colors duration-150 cursor-pointer ${
+                className={`min-h-[36px] px-2.5 py-1 rounded-md font-semibold transition-colors duration-150 cursor-pointer ${
                   !onlyRisky
-                    ? "bg-mato text-brend shadow-xs"
-                    : "text-kulrang hover:text-siyoh"
+                    ? "bg-brend-och text-brend"
+                    : "text-kulrang hover:text-siyoh hover:bg-mato"
                 }`}
               >
                 Hammasi ({data.orders.length})
@@ -313,10 +279,10 @@ export function HomeView({
                 type="button"
                 aria-pressed={onlyRisky}
                 onClick={() => setOnlyRisky(true)}
-                className={`min-h-[38px] px-3 py-1 rounded-lg font-semibold transition-colors duration-150 cursor-pointer ${
+                className={`min-h-[36px] px-2.5 py-1 rounded-md font-semibold transition-colors duration-150 cursor-pointer ${
                   onlyRisky
-                    ? "bg-mato text-brend shadow-xs"
-                    : "text-kulrang hover:text-siyoh"
+                    ? "bg-brend-och text-brend"
+                    : "text-kulrang hover:text-siyoh hover:bg-mato"
                 }`}
               >
                 Muammoli ({data.kpi.redCount + data.kpi.yellowCount})
@@ -326,19 +292,19 @@ export function HomeView({
 
           {visibleOrders.length === 0 ? (
             <div className="p-8 text-center space-y-3">
-              <p className="text-sm font-medium text-kulrang">
+              <p className="text-sm text-kulrang">
                 Hamma buyurtmalar joyida, muammoli buyurtma qolmadi.
               </p>
               <button
                 type="button"
                 onClick={() => setOnlyRisky(false)}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-ip bg-osmon hover:bg-brend-och text-xs font-bold text-brend cursor-pointer"
+                className="min-h-[40px] px-3.5 py-1.5 rounded-md border border-ip bg-mato hover:bg-osmon text-xs font-semibold text-brend cursor-pointer"
               >
                 Hammasini ko'rish
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-ip/70">
+            <div className="divide-y divide-ip">
               {visibleOrders.map((order) => {
                 const active = selectedOrder?.id === order.id;
                 return (
@@ -347,15 +313,15 @@ export function HomeView({
                     type="button"
                     aria-current={active ? "true" : undefined}
                     onClick={() => onSelectOrder(order.id)}
-                    className={`w-full min-h-[60px] px-5 py-3.5 text-left transition-colors duration-150 cursor-pointer space-y-2 ${
+                    className={`w-full min-h-[56px] px-5 py-3 text-left transition-colors duration-150 cursor-pointer space-y-1.5 ${
                       active
-                        ? "bg-brend-och/85 shadow-[inset_4px_0_0_var(--color-brend)]"
-                        : "hover:bg-osmon/60"
+                        ? "bg-brend-och/65 border-l-3 border-l-brend"
+                        : "hover:bg-osmon/75"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14.5px] font-bold text-siyoh truncate">
+                        <div className="text-[14px] font-semibold text-siyoh truncate">
                           {order.productName}
                         </div>
                         <div className="text-xs text-kulrang mt-0.5 tabular-nums truncate">
@@ -368,7 +334,7 @@ export function HomeView({
 
                       <div className="flex items-center gap-2 shrink-0">
                         {order.moneyAtRiskUsd >= 50 && (
-                          <span className="text-xs font-bold text-siyoh tabular-nums">
+                          <span className="text-xs font-semibold text-siyoh tabular-nums">
                             ${fmtNum(order.moneyAtRiskUsd)}
                           </span>
                         )}
@@ -382,24 +348,25 @@ export function HomeView({
               })}
             </div>
           )}
-        </section>
+        </div>
 
-        {/* Right: Selected Order Problem & 1-Click Solution */}
+        {/* Right: Order Decision Inspector */}
         {selectedOrder && (
-          <section
+          <div
             ref={panelRef}
             key={selectedOrder.id}
-            className={`lg:col-span-7 lg:sticky lg:top-20 scroll-mt-20 bright-card rounded-2xl p-5 sm:p-6 space-y-5 animate-panel-swap ${
-              flashSuccess ? "animate-success-flash" : ""
-            }`}
+            className="lg:col-span-7 p-5 sm:p-6 space-y-5 scroll-mt-20 animate-panel-swap"
           >
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-ip">
               <div className="min-w-0">
-                <h2 className="text-[19px] font-bold tracking-tight text-siyoh truncate">
+                <h2 className="text-[18px] font-bold tracking-tight text-siyoh truncate">
                   {selectedOrder.productName}
                 </h2>
-                <p className="text-[13px] text-kulrang mt-0.5 truncate">
-                  {selectedOrder.lineId}, {selectedOrder.clientName}
+                <p className="text-xs text-kulrang mt-0.5 truncate">
+                  <span translate="no" className="font-semibold text-siyoh">
+                    {selectedOrder.id}
+                  </span>{" "}
+                  - {selectedOrder.lineId}, {selectedOrder.clientName}
                 </p>
               </div>
               <StatusPill
@@ -408,29 +375,28 @@ export function HomeView({
               />
             </div>
 
-            {/* Situation + Clear 4-Stage Visual */}
-            <div className="rounded-xl bg-osmon/80 border border-ip p-4 space-y-3">
-              <div className="space-y-1">
-                <div className="text-xs font-bold text-brend">Hozirgi holat</div>
-                <p className="text-[14px] font-medium text-siyoh leading-relaxed">
-                  {selectedOrder.blockerReason || "Ish me'yorida ketmoqda, to'siq yo'q."}
-                </p>
-              </div>
+            <div className="space-y-2.5">
+              <p className="text-[14px] text-siyoh leading-relaxed">
+                <span className="font-semibold text-kulrang mr-1.5">Holat:</span>
+                {selectedOrder.blockerReason || "Ish me'yorida ketmoqda, to'siq yo'q."}
+              </p>
               <SeamTrack order={selectedOrder} variant="full" />
             </div>
 
-            {/* 3 Simple 1-Click Rescue Actions */}
             {selectedOrder.status !== "GREEN" ? (
-              <div className="space-y-3.5">
+              <div className="space-y-3.5 pt-1">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-siyoh">Qanday hal qilamiz?</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-kulrang-och">
+                    Qanday hal qilamiz
+                  </h3>
                   {simLoading && (
                     <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-brend" />
                   )}
                 </div>
 
-                <div className="space-y-2.5">
-                  {scenarios.map((sc, idx) => {
+                {/* Clean Unified Radio Option List (Zero Puffy Bubbly Cards) */}
+                <div className="border border-ip rounded-lg divide-y divide-ip overflow-hidden">
+                  {scenarios.map((sc) => {
                     const active = activeScenarioId === sc.scenarioId;
                     return (
                       <button
@@ -438,46 +404,45 @@ export function HomeView({
                         type="button"
                         aria-pressed={active}
                         onClick={() => void handlePickScenario(sc)}
-                        className={`w-full min-h-[56px] rounded-xl border p-4 text-left transition-[background-color,border-color,transform,box-shadow] duration-150 cursor-pointer active:scale-[0.99] ${
-                          active
-                            ? "bg-brend-och border-brend ring-2 ring-brend/20"
-                            : "bg-mato hover:bg-osmon/60 border-ip"
+                        className={`w-full px-4 py-3 text-left transition-colors duration-150 cursor-pointer flex items-start gap-3 ${
+                          active ? "bg-brend-och/60" : "bg-mato hover:bg-osmon/70"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[14.5px] font-bold text-siyoh truncate">
+                        <span
+                          aria-hidden="true"
+                          className={`mt-1 h-4 w-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            active ? "border-brend bg-brend" : "border-kulrang-och bg-mato"
+                          }`}
+                        >
+                          {active && <span className="h-1.5 w-1.5 rounded-full bg-mato" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold text-siyoh">
                               {sc.titleUz}
                             </span>
-                            {idx === 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-brend text-white text-[11px] font-bold shrink-0">
-                                Eng yaxshi
-                              </span>
-                            )}
+                            <span
+                              className={`text-xs font-bold tabular-nums shrink-0 ${
+                                sc.netBenefitUsd >= 0 ? "text-joyida" : "text-diqqat"
+                              }`}
+                            >
+                              {sc.netBenefitUsd >= 0
+                                ? `+$${fmtNum(sc.netBenefitUsd)} foyda`
+                                : `-$${fmtNum(Math.abs(sc.netBenefitUsd))}`}
+                            </span>
                           </div>
-                          <span
-                            className={`text-xs font-bold shrink-0 tabular-nums px-2.5 py-1 rounded-lg ${
-                              sc.netBenefitUsd >= 0
-                                ? "bg-joyida-och text-joyida"
-                                : "bg-diqqat-och text-diqqat"
-                            }`}
-                          >
-                            {sc.netBenefitUsd >= 0
-                              ? `+$${fmtNum(sc.netBenefitUsd)} foyda`
-                              : `-$${fmtNum(Math.abs(sc.netBenefitUsd))}`}
-                          </span>
+                          <p className="text-xs text-kulrang mt-1 leading-relaxed">
+                            {sc.descriptionUz}
+                          </p>
                         </div>
-                        <p className="text-[13px] text-kulrang mt-1.5 leading-relaxed">
-                          {sc.descriptionUz}
-                        </p>
                       </button>
                     );
                   })}
                 </div>
 
                 {simResult && (
-                  <div className="rounded-xl bg-gradient-to-r from-brend-och to-joyida-och/75 border border-brend-chegara p-4 space-y-2 animate-panel-swap">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-bold text-brend tabular-nums">
+                  <div className="rounded-lg bg-brend-och/65 border border-brend-chegara px-4 py-3 space-y-1.5 text-[13px]">
+                    <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-brend tabular-nums">
                       <span>
                         Kechikish: {simResult.beforeDelayDays} kundan {simResult.afterDelayDays}{" "}
                         kunga
@@ -487,15 +452,10 @@ export function HomeView({
                         {fmtNum(simResult.afterMoneyAtRiskUsd)} ga
                       </span>
                     </div>
-                    <div className="flex items-start gap-2.5">
-                      <Sparkles
-                        aria-hidden="true"
-                        className="h-4 w-4 text-brend shrink-0 mt-0.5"
-                      />
-                      <p className="text-[13.5px] font-medium text-siyoh leading-relaxed">
-                        {simResult.aiDecisionSummaryUz}
-                      </p>
-                    </div>
+                    <p className="text-siyoh leading-relaxed">
+                      <span className="font-semibold">Tavsiya: </span>
+                      {simResult.aiDecisionSummaryUz}
+                    </p>
                   </div>
                 )}
 
@@ -503,7 +463,7 @@ export function HomeView({
                   type="button"
                   disabled={applying}
                   onClick={() => void handleApply()}
-                  className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-gradient-to-r from-brend to-brend-indigo hover:from-brend-chuqur hover:to-brend active:scale-[0.99] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-[background-color,transform,opacity] duration-150 cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-brend hover:bg-brend-chuqur active:translate-y-px text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] duration-150 cursor-pointer disabled:opacity-50"
                 >
                   {applying ? (
                     <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
@@ -514,40 +474,36 @@ export function HomeView({
                 </button>
               </div>
             ) : (
-              <div className="rounded-xl bg-joyida-och border border-joyida-chegara p-6 text-center space-y-2.5 animate-panel-swap">
-                <div className="text-sm font-bold text-joyida">Bu buyurtma vaqtida ketadi</div>
+              <div className="rounded-lg bg-joyida-och border border-joyida-chegara px-5 py-5 space-y-2">
+                <div className="text-sm font-semibold text-joyida">
+                  Bu buyurtma vaqtida ketadi
+                </div>
                 <p className="text-xs text-siyoh">
-                  Boshqa buyurtmani tanlang yoki sehdan yangi xabar yuboring.
+                  Boshqa buyurtmani tanlang yoki sehdan yangi xabar kiriting.
                 </p>
                 <button
                   type="button"
                   onClick={onOpenFloorTab}
-                  className="min-h-[44px] mt-1 inline-flex items-center px-4 py-2 rounded-xl bg-mato hover:bg-osmon border border-joyida-chegara text-xs font-bold text-joyida transition-colors duration-150 cursor-pointer"
+                  className="min-h-[40px] mt-1 inline-flex items-center px-3.5 py-1.5 rounded-md bg-mato hover:bg-osmon border border-joyida-chegara text-xs font-semibold text-joyida transition-colors duration-150 cursor-pointer"
                 >
                   Seh xabarini ochish
                 </button>
               </div>
             )}
-          </section>
-        )}
-      </div>
-
-      {/* 4. Three Compact Plain Summary Cards (Always Scannable, Zero Clutter) */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-card-rise">
-        <article className="bright-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-siyoh">Bugungi xodimlar</h3>
-            <Users aria-hidden="true" className="h-4 w-4 text-brend" />
           </div>
-          <div className="space-y-2">
+        )}
+      </section>
+
+      {/* 4. Compact Divided Operational Ledger Strip */}
+      <section className="sheet rounded-lg grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-ip">
+        <div className="p-4 sm:p-5 space-y-2.5">
+          <h3 className="text-xs font-bold text-kulrang">Bugungi xodimlar</h3>
+          <div className="space-y-1.5">
             {data.skills.map((s) => (
-              <div
-                key={s.skillCode}
-                className="flex items-center justify-between text-xs py-1 border-b border-ip/60 last:border-0"
-              >
-                <span className="font-medium text-siyoh">{s.skillLabelUz.split(" (")[0]}</span>
+              <div key={s.skillCode} className="flex items-center justify-between text-xs py-0.5">
+                <span className="text-siyoh">{s.skillLabelUz.split(" (")[0]}</span>
                 <span
-                  className={`font-bold tabular-nums ${
+                  className={`font-semibold tabular-nums ${
                     s.deficitCount > 0 ? "text-xavf" : "text-joyida"
                   }`}
                 >
@@ -557,53 +513,45 @@ export function HomeView({
               </div>
             ))}
           </div>
-        </article>
+        </div>
 
-        <article className="bright-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-siyoh">Oylik kassasi (4 hafta)</h3>
-            <Wallet aria-hidden="true" className="h-4 w-4 text-brend" />
-          </div>
-          <div className="space-y-2">
+        <div className="p-4 sm:p-5 space-y-2.5">
+          <h3 className="text-xs font-bold text-kulrang">Oylik kassasi (4 hafta)</h3>
+          <div className="space-y-1.5">
             {data.cashflow30d.map((w) => (
-              <div
-                key={w.weekLabel}
-                className="flex items-center justify-between text-xs py-1 border-b border-ip/60 last:border-0"
-              >
-                <span className="font-medium text-siyoh">{w.weekLabel}</span>
+              <div key={w.weekLabel} className="flex items-center justify-between text-xs py-0.5">
+                <span className="text-siyoh">{w.weekLabel}</span>
                 {w.isCashGap ? (
-                  <span className="font-bold text-xavf tabular-nums">
+                  <span className="font-semibold text-xavf tabular-nums">
                     -{w.cashGapUzsMln.toFixed(1)} mln
                   </span>
                 ) : (
-                  <span className="font-semibold text-joyida tabular-nums">Yetarli</span>
+                  <span className="font-medium text-joyida tabular-nums">Yetarli</span>
                 )}
               </div>
             ))}
           </div>
-        </article>
+        </div>
 
-        <article className="bright-card rounded-2xl p-5 space-y-3">
+        <div className="p-4 sm:p-5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-siyoh">Ishonchli hamkor sehlar</h3>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-joyida">
-              <Lock aria-hidden="true" className="h-3 w-3" /> Yopiq
-            </span>
+            <h3 className="text-xs font-bold text-kulrang">Ishonchli hamkor sehlar</h3>
+            <span className="text-[11px] font-semibold text-joyida">Yopiq</span>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {data.subcontractors.map((p) => (
               <div
                 key={p.partnerId}
-                className="flex items-center justify-between gap-2 text-xs py-1 border-b border-ip/60 last:border-0"
+                className="flex items-center justify-between gap-2 text-xs py-0.5"
               >
-                <span className="font-medium text-siyoh truncate">{p.name.split(" (")[0]}</span>
-                <span className="font-bold text-brend tabular-nums shrink-0">
+                <span className="text-siyoh truncate">{p.name.split(" (")[0]}</span>
+                <span className="font-semibold text-brend tabular-nums shrink-0">
                   +{p.freeDailyCapacityQty}/kun
                 </span>
               </div>
             ))}
           </div>
-        </article>
+        </div>
       </section>
     </div>
   );
