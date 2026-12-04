@@ -93,6 +93,24 @@ export function App(): React.JSX.Element {
     void initLoad();
   }, []);
 
+  useEffect(() => {
+    if (viewState.kind !== "ready") {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void loadTextileDashboard()
+        .then((fresh) => {
+          setViewState((curr) =>
+            curr.kind === "ready" ? { kind: "ready", data: fresh } : curr
+          );
+        })
+        .catch(() => {
+          // Keep current state when offline
+        });
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [viewState.kind]);
+
   function handleLanguageChange(nextLang: LanguageCode): void {
     setLang(nextLang);
     try {
