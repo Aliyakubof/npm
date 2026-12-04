@@ -198,6 +198,7 @@ export interface TelegramStatus {
   botUsername: string | null;
   botLink: string | null;
   pollingActive: boolean;
+  managerChatCount: number;
   hintUz: string;
 }
 

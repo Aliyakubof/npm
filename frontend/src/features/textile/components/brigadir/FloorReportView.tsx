@@ -20,7 +20,7 @@ interface FloorReportViewProps {
   data: DashboardData;
   telegram: TelegramStatus;
   busy: boolean;
-  onSendIngest: (input: IngestInputPayload) => Promise<void>;
+  onSendIngest: (input: IngestInputPayload) => Promise<boolean>;
   onOpenOrder: (orderId: string) => void;
 }
 
@@ -76,12 +76,14 @@ export function FloorReportView({
       imageBase64,
       audioBase64,
     };
-    setText("");
-    setImageBase64(undefined);
-    setImageName("");
-    setAudioBase64(undefined);
-    setAudioName("");
-    await onSendIngest(payload);
+    const ok = await onSendIngest(payload);
+    if (ok) {
+      setText("");
+      setImageBase64(undefined);
+      setImageName("");
+      setAudioBase64(undefined);
+      setAudioName("");
+    }
   }
 
   return (
@@ -89,14 +91,19 @@ export function FloorReportView({
       {/* Live Telegram Status Strip */}
       {telegram.botUsername && telegram.botLink && (
         <div className="surface-card rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="h-2.5 w-2.5 rounded-full bg-indigo animate-live-dot shrink-0" />
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-full bg-indigo animate-live-dot shrink-0"
+            />
             <div className="min-w-0">
               <div className="text-sm font-semibold text-siyoh truncate">
-                @{telegram.botUsername} boti ishlayapti
+                <span translate="no">@{telegram.botUsername}</span> boti ishlayapti
               </div>
-              <div className="text-xs text-kulrang">
-                Telefondan ovoz, matn yoki daftar rasmini yuborsangiz shu yerda o'zi chiqadi
+              <div className="text-xs text-kulrang leading-relaxed">
+                {telegram.managerChatCount > 0
+                  ? "Menejer boti ulangan, tasdiqlangan hisobotlar unga ham boradi."
+                  : "Telefondan ovoz, matn yoki daftar rasmini yuboring. Menejer xabarlari uchun botga /menejer yuboring."}
               </div>
             </div>
           </div>
@@ -107,7 +114,7 @@ export function FloorReportView({
             className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-och hover:bg-indigo-chegara/50 active:scale-[0.98] text-indigo text-xs font-semibold transition-colors duration-150 shrink-0"
           >
             <span>Telegramda ochish</span>
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
           </a>
         </div>
       )}
@@ -129,8 +136,8 @@ export function FloorReportView({
         {(imageName || audioName || fileError) && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {imageName && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-och text-indigo font-medium">
-                <ImageIcon className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-lg bg-indigo-och text-indigo font-medium">
+                <ImageIcon aria-hidden="true" className="h-3.5 w-3.5" />
                 <span className="truncate max-w-[200px]">{imageName}</span>
                 <button
                   type="button"
@@ -139,15 +146,15 @@ export function FloorReportView({
                     setImageName("");
                   }}
                   aria-label="Rasmni olib tashlash"
-                  className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center cursor-pointer"
+                  className="min-h-[36px] min-w-[36px] rounded-md hover:bg-indigo-chegara/40 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               </span>
             )}
             {audioName && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-och text-indigo font-medium">
-                <Mic className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-lg bg-indigo-och text-indigo font-medium">
+                <Mic aria-hidden="true" className="h-3.5 w-3.5" />
                 <span className="truncate max-w-[200px]">{audioName}</span>
                 <button
                   type="button"
@@ -156,34 +163,47 @@ export function FloorReportView({
                     setAudioName("");
                   }}
                   aria-label="Ovoz faylini olib tashlash"
-                  className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center cursor-pointer"
+                  className="min-h-[36px] min-w-[36px] rounded-md hover:bg-indigo-chegara/40 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               </span>
             )}
-            {fileError && <span className="text-xavf font-medium">{fileError}</span>}
+            {fileError && (
+              <span role="alert" aria-live="polite" className="text-xavf font-medium">
+                {fileError}
+              </span>
+            )}
           </div>
         )}
 
-        <textarea
-          rows={3}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-              void handleSubmit(e);
-            }
-          }}
-          placeholder="Masalan: 3-patok NMN-2401 420 ta polo tikdik, 2 ta overlokchi kelmadi, OTK 340 ta oldi..."
-          className="w-full resize-none rounded-xl border border-ip bg-paxta focus:bg-mato focus:border-indigo focus:outline-none px-4 py-3.5 text-[14.5px] text-siyoh placeholder:text-kulrang transition-colors duration-150"
-        />
+        <div>
+          <label htmlFor="floor-report-text" className="sr-only">
+            Sex hisoboti matni
+          </label>
+          <textarea
+            id="floor-report-text"
+            name="floorReport"
+            autoComplete="off"
+            rows={3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                void handleSubmit(e);
+              }
+            }}
+            placeholder="Masalan: 3-patok NMN-2401 420 ta polo tikdik, 2 ta overlokchi kelmadi, OTK 340 ta oldi…"
+            className="w-full resize-none rounded-xl border border-ip bg-paxta focus:bg-mato focus:border-indigo px-4 py-3.5 text-[14.5px] text-siyoh placeholder:text-kulrang transition-colors duration-150"
+          />
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <input
               ref={photoRef}
               type="file"
+              aria-label="Daftar rasmini tanlash"
               accept="image/png,image/jpeg,image/webp"
               className="hidden"
               onChange={(e) => {
@@ -197,6 +217,7 @@ export function FloorReportView({
             <input
               ref={audioRef}
               type="file"
+              aria-label="Ovoz faylini tanlash"
               accept="audio/*"
               className="hidden"
               onChange={(e) => {
@@ -212,7 +233,7 @@ export function FloorReportView({
               onClick={() => photoRef.current?.click()}
               className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ip bg-mato hover:bg-paxta active:scale-[0.98] text-xs font-medium text-kulrang hover:text-siyoh transition-colors duration-150 cursor-pointer"
             >
-              <ImageIcon className="h-4 w-4" />
+              <ImageIcon aria-hidden="true" className="h-4 w-4" />
               <span>Daftar rasmi</span>
             </button>
             <button
@@ -220,7 +241,7 @@ export function FloorReportView({
               onClick={() => audioRef.current?.click()}
               className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ip bg-mato hover:bg-paxta active:scale-[0.98] text-xs font-medium text-kulrang hover:text-siyoh transition-colors duration-150 cursor-pointer"
             >
-              <Mic className="h-4 w-4" />
+              <Mic aria-hidden="true" className="h-4 w-4" />
               <span>Ovoz fayli</span>
             </button>
           </div>
@@ -228,10 +249,14 @@ export function FloorReportView({
           <button
             type="submit"
             disabled={busy || (!text.trim() && !imageBase64 && !audioBase64)}
-            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo hover:bg-indigo-chuqur active:scale-[0.98] text-white text-sm font-semibold transition-all duration-150 cursor-pointer disabled:opacity-45"
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo hover:bg-indigo-chuqur active:scale-[0.98] text-white text-sm font-semibold transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-45"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            <span>{busy ? "Tekshirilmoqda..." : "Yuborish"}</span>
+            {busy ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send aria-hidden="true" className="h-4 w-4" />
+            )}
+            <span>{busy ? "Tekshirilmoqda…" : "Yuborish"}</span>
           </button>
         </div>
 
@@ -261,10 +286,14 @@ export function FloorReportView({
       </form>
 
       {/* Received Reports */}
-      {data.recentReports.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-siyoh px-1">Oxirgi hisobotlar</h3>
-          {data.recentReports.map((rep) => {
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold text-siyoh px-1">Oxirgi hisobotlar</h3>
+        {data.recentReports.length === 0 ? (
+          <div className="surface-card rounded-2xl p-6 text-center text-sm text-kulrang">
+            Hali hisobot yuborilmagan. Yuqoridagi tayyor misollardan birini bosing yoki Telegram botga ovozli xabar yuboring.
+          </div>
+        ) : (
+          data.recentReports.map((rep) => {
             const matchedOrder = data.orders.find((o) => o.id === rep.orderId);
             return (
               <article
@@ -274,7 +303,7 @@ export function FloorReportView({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-kulrang">
                   <span className="font-semibold text-siyoh">{rep.senderName}</span>
                   <span className="tabular-nums">
-                    {rep.lineId}, {rep.orderId}
+                    {rep.lineId}, <span translate="no">{rep.orderId}</span>
                   </span>
                 </div>
 
@@ -301,14 +330,14 @@ export function FloorReportView({
                     className="min-h-[44px] inline-flex items-center gap-1 px-2 text-xs font-semibold text-indigo hover:underline cursor-pointer"
                   >
                     <span>Buyurtmani ko'rish</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </article>
             );
-          })}
-        </section>
-      )}
+          })
+        )}
+      </section>
     </div>
   );
 }

@@ -6,9 +6,14 @@ import type { TextileOrder } from "../../types";
 interface SeamTrackProps {
   order: TextileOrder;
   variant: "full" | "compact";
+  active?: boolean;
 }
 
-export function SeamTrack({ order, variant }: SeamTrackProps): React.JSX.Element {
+export function SeamTrack({
+  order,
+  variant,
+  active = false,
+}: SeamTrackProps): React.JSX.Element {
   const [shown, setShown] = useState<number>(0);
 
   useEffect(() => {
@@ -30,12 +35,17 @@ export function SeamTrack({ order, variant }: SeamTrackProps): React.JSX.Element
     return (
       <div role="img" aria-label={ariaLabel} className="relative w-full py-1.5">
         <div className="seam-rail relative overflow-hidden">
-          <div className="seam-fill" style={{ width: `${fillPct}%` }} />
+          <div
+            className="seam-fill"
+            style={{ clipPath: `inset(0 ${100 - fillPct}% 0 0)` }}
+          />
         </div>
         {model.breakAt !== null && (
           <span
             aria-hidden="true"
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-xavf ring-2 ring-mato"
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-xavf ring-2 ${
+              active ? "ring-indigo-och" : "ring-mato"
+            }`}
             style={{ left: "62%" }}
           />
         )}
@@ -54,22 +64,22 @@ export function SeamTrack({ order, variant }: SeamTrackProps): React.JSX.Element
         const fillPct = Math.round(stage.ratio * shown * 100);
 
         return (
-          <div
-            key={stage.id}
-            className={`min-w-0 relative ${isBreak ? "pl-2.5 sm:pl-3" : ""}`}
-          >
-            {isBreak && (
-              <span
-                aria-hidden="true"
-                className="absolute left-0 top-[2.5px] h-2 w-2 rounded-full bg-xavf"
-              />
-            )}
-            <div className="h-[7px] flex items-center">
-              <div className="seam-rail relative overflow-hidden">
-                <div className="seam-fill" style={{ width: `${fillPct}%` }} />
+          <div key={stage.id} className="min-w-0">
+            <div className={`relative h-3 flex items-center ${isBreak ? "pl-3" : ""}`}>
+              {isBreak && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-xavf"
+                />
+              )}
+              <div className="seam-rail relative flex-1 overflow-hidden">
+                <div
+                  className="seam-fill"
+                  style={{ clipPath: `inset(0 ${100 - fillPct}% 0 0)` }}
+                />
               </div>
             </div>
-            <div className="mt-1.5 space-y-0.5 min-w-0">
+            <div className={`mt-1.5 space-y-0.5 min-w-0 ${isBreak ? "pl-3" : ""}`}>
               <div className="text-[12px] sm:text-[13px] font-medium text-siyoh leading-tight truncate">
                 {stage.labelUz}
               </div>

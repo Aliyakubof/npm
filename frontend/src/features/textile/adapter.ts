@@ -200,6 +200,7 @@ export interface RawTelegramStatus {
   bot_username: string | null;
   bot_link: string | null;
   polling_active: boolean;
+  manager_chat_count?: number;
   hint_uz: string;
 }
 
@@ -399,6 +400,7 @@ export function adaptTelegramStatus(raw: RawTelegramStatus): TelegramStatus {
     botUsername: raw.bot_username,
     botLink: raw.bot_link,
     pollingActive: raw.polling_active,
+    managerChatCount: raw.manager_chat_count ?? 0,
     hintUz: raw.hint_uz,
   };
 }

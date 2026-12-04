@@ -33,7 +33,15 @@ function detectImageMime(dataUrl?: string): "image/png" | "image/jpeg" | "image/
 
 function detectAudioMime(
   dataUrl?: string
-): "audio/ogg" | "audio/webm" | "audio/mp3" | "audio/wav" | "audio/mpeg" | null {
+):
+  | "audio/ogg"
+  | "audio/webm"
+  | "audio/mp3"
+  | "audio/wav"
+  | "audio/mpeg"
+  | "audio/m4a"
+  | "audio/opus"
+  | null {
   if (!dataUrl) {
     return null;
   }
@@ -42,6 +50,12 @@ function detectAudioMime(
   }
   if (dataUrl.startsWith("data:audio/wav")) {
     return "audio/wav";
+  }
+  if (dataUrl.startsWith("data:audio/m4a") || dataUrl.startsWith("data:audio/mp4")) {
+    return "audio/m4a";
+  }
+  if (dataUrl.startsWith("data:audio/opus")) {
+    return "audio/opus";
   }
   if (dataUrl.startsWith("data:audio/mpeg") || dataUrl.startsWith("data:audio/mp3")) {
     return "audio/mpeg";
@@ -73,7 +87,8 @@ export async function fetchTelegramStatus(): Promise<TelegramStatus> {
     botUsername: null,
     botLink: null,
     pollingActive: false,
-    hintUz: "Oflayn rejim — Telegram simulyatori tayyor.",
+    managerChatCount: 0,
+    hintUz: "Oflayn rejim, Telegram simulyatori tayyor.",
   };
 }
 
