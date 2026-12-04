@@ -123,7 +123,7 @@ export function App(): React.JSX.Element {
   function handleDecisionApplied(fresh: DashboardData, orderId: string): void {
     setViewState({ kind: "ready", data: fresh });
     setSelectedOrderId(orderId);
-    pushToast("success", "Qaror qo'llandi — buyurtma holati yangilandi");
+    pushToast("success", "Qaror qo'llandi, buyurtma holati yangilandi");
   }
 
   async function handleReset(): Promise<void> {
@@ -163,33 +163,36 @@ export function App(): React.JSX.Element {
     viewState.kind === "ready" || viewState.kind === "busy" ? viewState.data : null;
 
   return (
-    <div className="min-h-screen bg-[#F6F6F2] text-[#191918] flex flex-col">
-      {/* Warm Minimal Header */}
-      <header className="sticky top-0 z-30 bg-[#F6F6F2]/88 backdrop-blur-md border-b border-[#E8E6E0]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="h-8 w-8 rounded-xl bg-[#165B33] text-white flex items-center justify-center text-sm font-semibold shrink-0 shadow-xs">
+    <div className="min-h-screen bg-paxta text-siyoh flex flex-col">
+      {/* Chok Minimal Header */}
+      <header className="sticky top-0 z-30 bg-paxta/92 backdrop-blur-md border-b border-ip">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 sm:py-0 sm:min-h-16 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="h-8 w-8 rounded-xl bg-indigo text-white flex items-center justify-center text-sm font-semibold shrink-0 shadow-xs">
               T
             </span>
             <div className="min-w-0">
-              <div className="text-[15px] font-semibold tracking-tight text-[#191918] leading-tight truncate">
+              <div className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-siyoh leading-tight truncate">
                 Tekstil Yordamchi
               </div>
-              <div className="text-[11.5px] text-[#8F8E86] truncate">
+              <div className="text-[11.5px] text-kulrang truncate hidden sm:block">
                 {activeData?.factoryName ?? "Namangan fabrikasi"}
               </div>
             </div>
           </div>
 
-          {/* Smooth 2-Tab Pill Switcher */}
-          <nav className="inline-flex items-center rounded-xl bg-[#ECEAE4]/85 p-1">
+          {/* 2-Tab Pill Switcher */}
+          <nav
+            aria-label="Asosiy bo'limlar"
+            className="inline-flex items-center rounded-xl bg-paxta-tiniq p-1 shrink-0"
+          >
             <button
               type="button"
               onClick={() => setTab("factory")}
-              className={`px-4 py-1.5 rounded-lg text-xs sm:text-[13.5px] font-medium transition-all duration-200 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-[13.5px] font-medium transition-colors duration-150 cursor-pointer ${
                 tab === "factory"
-                  ? "bg-white text-[#191918] shadow-xs"
-                  : "text-[#63625C] hover:text-[#191918]"
+                  ? "bg-mato text-siyoh shadow-xs"
+                  : "text-kulrang hover:text-siyoh"
               }`}
             >
               Fabrika
@@ -197,29 +200,29 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               onClick={() => setTab("floor")}
-              className={`px-4 py-1.5 rounded-lg text-xs sm:text-[13.5px] font-medium transition-all duration-200 cursor-pointer inline-flex items-center gap-1.5 ${
+              className={`min-h-[38px] sm:min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-[13.5px] font-medium transition-colors duration-150 cursor-pointer inline-flex items-center gap-1.5 ${
                 tab === "floor"
-                  ? "bg-white text-[#191918] shadow-xs"
-                  : "text-[#63625C] hover:text-[#191918]"
+                  ? "bg-mato text-siyoh shadow-xs"
+                  : "text-kulrang hover:text-siyoh"
               }`}
             >
               <span>Sexdan xabar</span>
               {activeData && activeData.recentReports.length > 0 && (
-                <span className="h-1.5 w-1.5 rounded-full bg-[#165B33]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo" />
               )}
             </button>
           </nav>
 
-          {/* Quiet Utilities */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Utilities (wraps cleanly under row 1 on <640px) */}
+          <div className="w-full sm:w-auto flex items-center justify-end gap-2 shrink-0">
             {telegram.botLink && (
               <a
                 href={telegram.botLink}
                 target="_blank"
                 rel="noreferrer"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EEF6F1] hover:bg-[#DFEFE5] active:scale-[0.98] text-[#165B33] text-xs font-semibold transition-all duration-200"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-och hover:bg-indigo-chegara/50 active:scale-[0.98] text-indigo text-xs font-semibold transition-colors duration-150"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#165B33] animate-live-dot" />
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo animate-live-dot" />
                 <Send className="h-3.5 w-3.5" />
                 <span>@{telegram.botUsername}</span>
               </a>
@@ -229,34 +232,34 @@ export function App(): React.JSX.Element {
               onClick={() => void handleReset()}
               disabled={busy}
               title="Boshlang'ich holatga qaytarish"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#FAF9F6] active:scale-[0.98] border border-[#E8E6E0] text-xs font-medium text-[#63625C] hover:text-[#191918] transition-all duration-200 cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-mato hover:bg-paxta active:scale-[0.98] border border-ip text-xs font-medium text-kulrang hover:text-siyoh transition-colors duration-150 cursor-pointer disabled:opacity-50"
             >
               <RotateCcw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-              <span className="hidden md:inline">Boshidan</span>
+              <span>Boshidan</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Spacious Centered Workspace */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {viewState.kind === "loading" && (
-          <div className="surface-card rounded-2xl py-20 flex items-center justify-center gap-2.5 text-sm text-[#63625C]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#165B33]" />
+          <div className="surface-card rounded-2xl py-20 flex items-center justify-center gap-2.5 text-sm text-kulrang">
+            <Loader2 className="h-4 w-4 animate-spin text-indigo" />
             <span>Yuklanmoqda...</span>
           </div>
         )}
 
         {viewState.kind === "error" && (
-          <div className="surface-card rounded-2xl py-16 flex flex-col items-center justify-center gap-3 text-center px-6 animate-view-enter">
-            <div className="inline-flex items-center gap-2 text-sm font-medium text-[#B42318]">
+          <div className="surface-card rounded-2xl py-16 flex flex-col items-center justify-center gap-3 text-center px-6">
+            <div className="inline-flex items-center gap-2 text-sm font-medium text-xavf">
               <AlertCircle className="h-4 w-4" />
               <span>{viewState.message}</span>
             </div>
             <button
               type="button"
               onClick={() => void initLoad()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#165B33] text-white text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo hover:bg-indigo-chuqur text-white text-xs font-semibold cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Qayta urinish</span>
@@ -288,14 +291,14 @@ export function App(): React.JSX.Element {
         )}
       </main>
 
-      {/* Whisper-Quiet Footer */}
-      <footer className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 border-t border-[#E8E6E0] flex flex-wrap items-center justify-between gap-3 text-xs text-[#8F8E86]">
-        <span>Tekstil Yordamchi · Internet uzilsa ham ishlaydi</span>
-        <div className="flex items-center gap-5">
+      {/* Quiet Footer */}
+      <footer className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-ip flex flex-wrap items-center justify-between gap-3 text-xs text-kulrang">
+        <span>Tekstil Yordamchi. Internet uzilsa ham ishlaydi</span>
+        <div className="flex items-center gap-4">
           <button
             type="button"
             onClick={() => void handleExport("report-pdf")}
-            className="inline-flex items-center gap-1.5 hover:text-[#191918] transition-colors duration-200 cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-1 hover:text-siyoh transition-colors duration-150 cursor-pointer"
           >
             <FileText className="h-3.5 w-3.5" />
             <span>PDF hisobot</span>
@@ -303,7 +306,7 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             onClick={() => void handleExport("pitch-deck")}
-            className="inline-flex items-center gap-1.5 hover:text-[#191918] transition-colors duration-200 cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-1 hover:text-siyoh transition-colors duration-150 cursor-pointer"
           >
             <Presentation className="h-3.5 w-3.5" />
             <span>Taqdimot (PPTX)</span>
@@ -317,16 +320,16 @@ export function App(): React.JSX.Element {
           role="status"
           className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border px-4 py-3 text-xs font-medium flex items-center gap-2.5 shadow-md animate-toast-in ${
             toast.tone === "warning"
-              ? "bg-[#FEF7EC] border-[#F7DEB6] text-[#92400E]"
+              ? "bg-diqqat-och border-diqqat-chegara text-diqqat"
               : toast.tone === "success"
-                ? "bg-[#EEF6F1] border-[#C9E3D3] text-[#165B33]"
-                : "bg-white border-[#E8E6E0] text-[#191918]"
+                ? "bg-joyida-och border-joyida-chegara text-joyida"
+                : "bg-mato border-ip text-siyoh"
           }`}
         >
           {toast.tone === "warning" ? (
             <AlertCircle className="h-4 w-4 shrink-0" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#165B33]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-joyida" />
           )}
           <span>{toast.text}</span>
         </div>
