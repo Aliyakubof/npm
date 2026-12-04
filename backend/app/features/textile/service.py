@@ -42,9 +42,12 @@ from app.features.textile.schemas import (
     DemoPreset,
     IngestRequest,
     IngestResponse,
+    InputChannel,
+    ParsedBrigadirReport,
     RuntimeTelemetry,
     SimulationRequest,
     SimulationResponse,
+    SourceMode,
     TextileArtifactResponse,
 )
 
@@ -105,21 +108,34 @@ def list_presets() -> list[DemoPreset]:
     return DEMO_PRESETS
 
 
-def ingest_report(req: IngestRequest) -> IngestResponse:
-    """Parse brigadir report via Gemini/fallback, persist deltas, and return live alerts + dashboard."""
+def preview_brigadir_report(
+    req: IngestRequest,
+) -> tuple[ParsedBrigadirReport, SourceMode, float]:
+    """Transcribe/parse a brigadir report via Gemini/fallback without persisting to SQLite."""
     raw_orders = fetch_all_orders()
     if not raw_orders:
         seed_textile_data(reset=False)
         raw_orders = fetch_all_orders()
 
     orders_by_id = {str(r["order_id"]): r for r in raw_orders}
-    parsed, source_mode, latency_ms = parse_brigadir_report(req, orders_by_id)
+    return parse_brigadir_report(req, orders_by_id)
 
+
+def commit_brigadir_report(
+    sender_name: str,
+    channel: InputChannel,
+    raw_text: str,
+    has_image: bool,
+    parsed: ParsedBrigadirReport,
+    source_mode: SourceMode,
+    latency_ms: float,
+) -> IngestResponse:
+    """Persist a verified/confirmed report into SQLite and compute updated alerts & dashboard."""
     report_id = apply_parsed_report(
-        sender_name=req.sender_name,
-        channel=req.channel,
-        raw_text=req.message_text,
-        has_image=bool(req.image_base64),
+        sender_name=sender_name,
+        channel=channel,
+        raw_text=raw_text,
+        has_image=has_image,
         parsed=parsed,
         source_mode=source_mode,
         latency_ms=latency_ms,
@@ -141,6 +157,20 @@ def ingest_report(req: IngestRequest) -> IngestResponse:
         new_alerts=order_alerts,
         recommended_scenarios=scenarios,
         dashboard=dash,
+    )
+
+
+def ingest_report(req: IngestRequest) -> IngestResponse:
+    """Parse brigadir report via Gemini/fallback, persist deltas, and return live alerts + dashboard."""
+    parsed, source_mode, latency_ms = preview_brigadir_report(req)
+    return commit_brigadir_report(
+        sender_name=req.sender_name,
+        channel=req.channel,
+        raw_text=parsed.transcript_uz or req.message_text,
+        has_image=bool(req.image_base64),
+        parsed=parsed,
+        source_mode=source_mode,
+        latency_ms=latency_ms,
     )
 
 

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+import os
+import uuid
+from typing import Any, Literal
 
 from app.core.db import get_db
 from app.features.textile.dataset import INITIAL_ORDERS, INITIAL_SKILLS
@@ -19,6 +21,7 @@ def seed_textile_data(reset: bool = True) -> None:
             conn.execute("DELETE FROM textile_orders")
             conn.execute("DELETE FROM textile_skills")
             conn.execute("DELETE FROM textile_reports")
+            conn.execute("DELETE FROM textile_pending_reports")
 
         existing = conn.execute("SELECT COUNT(*) FROM textile_orders").fetchone()[0]
         if existing == 0:
@@ -262,3 +265,111 @@ def fetch_recent_reports(limit: int = 12) -> list[StoredReportItem]:
             )
         )
     return items
+
+
+def create_pending_report(
+    chat_id: int,
+    sender_name: str,
+    channel: InputChannel,
+    transcript_uz: str,
+    raw_text: str,
+    has_image: bool,
+    parsed: ParsedBrigadirReport,
+    source_mode: SourceMode,
+    latency_ms: float,
+) -> str:
+    """Persist an unconfirmed voice/draft report waiting for user confirmation."""
+    draft_id = uuid.uuid4().hex[:10]
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO textile_pending_reports (
+                draft_id, chat_id, message_id, sender_name, channel,
+                transcript_uz, raw_text, has_image, parsed_json, source_mode, latency_ms, status
+            ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+            """,
+            (
+                draft_id,
+                chat_id,
+                sender_name,
+                channel,
+                transcript_uz,
+                raw_text,
+                1 if has_image else 0,
+                parsed.model_dump_json(),
+                source_mode,
+                latency_ms,
+            ),
+        )
+    return draft_id
+
+
+def update_pending_message_id(draft_id: str, message_id: int) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE textile_pending_reports SET message_id = ? WHERE draft_id = ?",
+            (message_id, draft_id),
+        )
+
+
+def claim_pending_report(
+    draft_id: str,
+    target_status: Literal["confirmed", "cancelled"],
+) -> dict[str, Any] | None:
+    """Atomically claim a pending draft once so repeated button taps are idempotent."""
+    with get_db() as conn:
+        cursor = conn.execute(
+            "UPDATE textile_pending_reports SET status = ? WHERE draft_id = ? AND status = 'pending'",
+            (target_status, draft_id),
+        )
+        if cursor.rowcount != 1:
+            return None
+        row = conn.execute(
+            "SELECT * FROM textile_pending_reports WHERE draft_id = ?",
+            (draft_id,),
+        ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def upsert_manager_chat(chat_id: int, display_name: str) -> None:
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO textile_manager_chats (chat_id, display_name)
+            VALUES (?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET display_name = excluded.display_name
+            """,
+            (chat_id, display_name),
+        )
+
+
+def remove_manager_chat(chat_id: int) -> bool:
+    with get_db() as conn:
+        cursor = conn.execute(
+            "DELETE FROM textile_manager_chats WHERE chat_id = ?",
+            (chat_id,),
+        )
+        return cursor.rowcount > 0
+
+
+def list_manager_chats() -> list[int]:
+    """Return deduplicated Telegram chat IDs subscribed to live manager updates."""
+    chat_ids: set[int] = set()
+    with get_db() as conn:
+        rows = conn.execute("SELECT chat_id FROM textile_manager_chats").fetchall()
+        for r in rows:
+            chat_ids.add(int(r["chat_id"]))
+
+    env_raw = os.getenv("TELEGRAM_MANAGER_CHAT_IDS", "").strip()
+    if env_raw:
+        for part in env_raw.split(","):
+            cleaned = part.strip()
+            if not cleaned:
+                continue
+            try:
+                chat_ids.add(int(cleaned))
+            except ValueError:
+                continue
+
+    return sorted(chat_ids)
+

@@ -30,6 +30,8 @@ from app.features.textile.service import (
 )
 from app.features.textile.telegram_bridge import (
     get_telegram_status,
+    notify_managers_decision_applied,
+    notify_managers_report_confirmed,
     poll_telegram_once,
     process_telegram_update,
 )
@@ -53,9 +55,15 @@ async def api_textile_presets() -> list[DemoPreset]:
 async def api_textile_ingest(payload: IngestRequest) -> IngestResponse:
     """Ingest brigadir Telegram voice/text or ledger photo, detect pripiska & refresh dashboard."""
     try:
-        return ingest_report(payload)
+        res = ingest_report(payload)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    notify_managers_report_confirmed(
+        res,
+        payload.sender_name,
+        res.parsed.transcript_uz or payload.message_text,
+    )
+    return res
 
 
 @router.post("/simulate", response_model=SimulationResponse)
@@ -71,9 +79,11 @@ async def api_textile_simulate(payload: SimulationRequest) -> SimulationResponse
 async def api_textile_apply(payload: SimulationRequest) -> ApplyDecisionResponse:
     """Apply approved What-If decision to live SQLite state and refresh dashboard."""
     try:
-        return apply_what_if_decision(payload)
+        res = apply_what_if_decision(payload)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    notify_managers_decision_applied(res)
+    return res
 
 
 @router.get("/telegram/status", response_model=TelegramStatusResponse)
@@ -87,10 +97,18 @@ async def api_telegram_webhook(update: dict[str, Any]) -> TelegramSyncResponse:
     """Receive standard Telegram Bot API Update JSON and auto-reply with brigadir piece-rate."""
     rep_id, replied = process_telegram_update(update)
     return TelegramSyncResponse(
-        processed_count=1 if rep_id is not None else 0,
+        processed_count=1 if (rep_id is not None or replied) else 0,
         reports_ingested=[rep_id] if rep_id is not None else [],
         reply_sent_count=1 if replied else 0,
-        status_note_uz="Telegram xabari muvaffaqiyatli tahlil qilindi." if rep_id else "Qayta ishlanadigan xabar topilmadi.",
+        status_note_uz=(
+            "Telegram xabari bazaga yozildi."
+            if rep_id is not None
+            else (
+                "Telegram javobi yuborildi."
+                if replied
+                else "Qayta ishlanadigan xabar topilmadi."
+            )
+        ),
     )
 
 

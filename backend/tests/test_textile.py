@@ -208,3 +208,184 @@ def test_telegram_ignores_stickers_and_strips_emojis(isolated_textile_env: Path)
         assert _strip_emojis(text) == text.strip()
 
 
+def test_telegram_voice_confirmation_and_manager_broadcast(
+    isolated_textile_env: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app.features.textile.telegram_bridge as tg_mod
+    from app.features.textile.repository import list_manager_chats
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-bot-token")
+    sent_messages: list[tuple[int, str, dict[str, object] | None]] = []
+    edited_messages: list[tuple[int, int, str]] = []
+    answered_callbacks: list[tuple[str, str]] = []
+
+    def fake_send_msg(
+        _token: str,
+        chat_id: int,
+        text: str,
+        reply_markup: dict[str, object] | None = None,
+    ) -> tuple[bool, int | None]:
+        sent_messages.append((chat_id, text, reply_markup))
+        return True, 500 + len(sent_messages)
+
+    def fake_edit_msg(_token: str, chat_id: int, message_id: int, text: str) -> bool:
+        edited_messages.append((chat_id, message_id, text))
+        return True
+
+    def fake_answer_cb(_token: str, cb_id: str, text: str = "") -> bool:
+        answered_callbacks.append((cb_id, text))
+        return True
+
+    fake_ogg_b64 = base64.b64encode(b"OggS\x00\x02fake-voice").decode("ascii")
+    monkeypatch.setattr(tg_mod, "_download_telegram_file", lambda _t, _f: (fake_ogg_b64, "voice.ogg"))
+    monkeypatch.setattr(tg_mod, "_send_telegram_message", fake_send_msg)
+    monkeypatch.setattr(tg_mod, "_edit_telegram_message", fake_edit_msg)
+    monkeypatch.setattr(tg_mod, "_answer_callback_query", fake_answer_cb)
+
+    # 1. Manager subscribes via /menejer and survives demo reset
+    rep_cmd, replied_cmd = tg_mod.process_telegram_update(
+        {
+            "message": {
+                "chat": {"id": 777001},
+                "from": {"first_name": "Rahbar"},
+                "text": "/menejer",
+            }
+        }
+    )
+    assert rep_cmd is None
+    assert replied_cmd is True
+    assert list_manager_chats() == [777001]
+    reset_textile_demo()
+    assert list_manager_chats() == [777001]
+
+    before_dash = get_dashboard()
+    initial_sewn = next(o for o in before_dash.orders if o.order_id == "NMN-2401").sewn_qty
+
+    # 2. Worker sends voice note -> must ask confirmation, NOT commit to DB yet
+    sent_messages.clear()
+    rep_voice, replied_voice = tg_mod.process_telegram_update(
+        {
+            "message": {
+                "chat": {"id": 555002},
+                "from": {"first_name": "Akmal", "username": "akmal_3"},
+                "voice": {"file_id": "voice-file-1", "mime_type": "audio/ogg"},
+            }
+        }
+    )
+    assert rep_voice is None
+    assert replied_voice is True
+    mid_dash = get_dashboard()
+    assert len(mid_dash.recent_reports) == 0
+    assert next(o for o in mid_dash.orders if o.order_id == "NMN-2401").sewn_qty == initial_sewn
+
+    assert len(sent_messages) == 1
+    confirm_chat, confirm_text, confirm_markup = sent_messages[0]
+    assert confirm_chat == 555002
+    assert "Ovozli xabaringiz matnga o'girildi" in confirm_text
+    assert "Shu ma'lumotlar to'g'rimi?" in confirm_text
+    assert tg_mod._strip_emojis(confirm_text) == confirm_text.strip()
+    assert confirm_markup is not None
+    buttons = confirm_markup["inline_keyboard"][0]  # type: ignore[index]
+    assert buttons[0]["text"] == "Ha, to'g'ri"
+    assert buttons[1]["text"] == "Yo'q, bekor qilish"
+    confirm_data = str(buttons[0]["callback_data"])
+    sent_msg_id = 500 + len(sent_messages)
+
+    # 3. Worker taps "Ha, to'g'ri" -> DB updated, message edited, manager notified
+    sent_messages.clear()
+    rep_ok, replied_ok = tg_mod.process_telegram_update(
+        {
+            "callback_query": {
+                "id": "cb-confirm-1",
+                "data": confirm_data,
+                "message": {"chat": {"id": 555002}, "message_id": sent_msg_id},
+            }
+        }
+    )
+    assert rep_ok is not None and rep_ok >= 1
+    assert replied_ok is True
+    after_dash = get_dashboard()
+    assert len(after_dash.recent_reports) == 1
+    assert next(o for o in after_dash.orders if o.order_id == "NMN-2401").sewn_qty == initial_sewn + 380
+    assert answered_callbacks[-1] == ("cb-confirm-1", "Bazaga saqlandi")
+    assert len(edited_messages) == 1
+    assert "Tasdiqlandi va bazaga yozildi" in edited_messages[0][2]
+    assert any(
+        cid == 777001
+        and "Yangi hisobot tasdiqlandi" in txt
+        and "Platformada ham yangilandi." in txt
+        for cid, txt, _ in sent_messages
+    )
+
+    # 4. Duplicate button tap must be idempotent
+    sent_messages.clear()
+    dup_rep, dup_replied = tg_mod.process_telegram_update(
+        {
+            "callback_query": {
+                "id": "cb-confirm-2",
+                "data": confirm_data,
+                "message": {"chat": {"id": 555002}, "message_id": sent_msg_id},
+            }
+        }
+    )
+    assert dup_rep is None
+    assert dup_replied is False
+    assert len(get_dashboard().recent_reports) == 1
+    assert len(sent_messages) == 0
+
+
+def test_telegram_voice_cancel_does_not_write_db(
+    isolated_textile_env: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app.features.textile.telegram_bridge as tg_mod
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-bot-token")
+    markups: list[dict[str, object] | None] = []
+    edited_texts: list[str] = []
+
+    fake_ogg_b64 = base64.b64encode(b"OggS\x00\x02cancel-voice").decode("ascii")
+    monkeypatch.setattr(tg_mod, "_download_telegram_file", lambda _t, _f: (fake_ogg_b64, "v.ogg"))
+    monkeypatch.setattr(
+        tg_mod,
+        "_send_telegram_message",
+        lambda _t, _c, _txt, reply_markup=None: (markups.append(reply_markup) or (True, 901)),
+    )
+    monkeypatch.setattr(
+        tg_mod,
+        "_edit_telegram_message",
+        lambda _t, _c, _m, txt: (edited_texts.append(txt) or True),
+    )
+    monkeypatch.setattr(tg_mod, "_answer_callback_query", lambda _t, _id, _txt="": True)
+
+    initial_sewn = next(o for o in get_dashboard().orders if o.order_id == "NMN-2401").sewn_qty
+    tg_mod.process_telegram_update(
+        {
+            "message": {
+                "chat": {"id": 555009},
+                "from": {"first_name": "Dilshod"},
+                "voice": {"file_id": "voice-cancel-1"},
+            }
+        }
+    )
+    cancel_data = str(markups[0]["inline_keyboard"][0][1]["callback_data"])  # type: ignore[index]
+
+    rep_id, replied = tg_mod.process_telegram_update(
+        {
+            "callback_query": {
+                "id": "cb-cancel-1",
+                "data": cancel_data,
+                "message": {"chat": {"id": 555009}, "message_id": 901},
+            }
+        }
+    )
+    assert rep_id is None
+    assert replied is True
+    dash = get_dashboard()
+    assert len(dash.recent_reports) == 0
+    assert next(o for o in dash.orders if o.order_id == "NMN-2401").sewn_qty == initial_sewn
+    assert edited_texts and "Bekor qilindi. Bazaga yozilmadi." in edited_texts[0]
+
+
+

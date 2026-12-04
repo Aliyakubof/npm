@@ -160,6 +160,7 @@ class ParsedBrigadirReport(BaseModel):
     confidence: float = Field(default=0.92, ge=0.0, le=1.0)
     detected_jargon_terms: list[str] = Field(default_factory=list)
     brigadir_piece_rate_earned_uzs: int = Field(default=0, ge=0)
+    transcript_uz: str = Field(default="", max_length=1200)
     summary_uz: str = Field(..., min_length=5, max_length=400)
 
     @model_validator(mode="after")
@@ -179,7 +180,18 @@ class IngestRequest(BaseModel):
     image_base64: str | None = Field(default=None, max_length=7_500_000)
     image_mime_type: Literal["image/png", "image/jpeg", "image/webp"] | None = None
     audio_base64: str | None = Field(default=None, max_length=7_500_000)
-    audio_mime_type: Literal["audio/ogg", "audio/webm", "audio/mp3", "audio/wav", "audio/mpeg"] | None = None
+    audio_mime_type: (
+        Literal[
+            "audio/ogg",
+            "audio/webm",
+            "audio/mp3",
+            "audio/wav",
+            "audio/mpeg",
+            "audio/m4a",
+            "audio/opus",
+        ]
+        | None
+    ) = None
 
     @model_validator(mode="after")
     def validate_payload_presence(self) -> IngestRequest:
@@ -300,6 +312,7 @@ class TelegramStatusResponse(BaseModel):
     bot_username: str | None = None
     bot_link: str | None = None
     polling_active: bool = False
+    manager_chat_count: int = 0
     webhook_path: str
     poll_endpoint: str
     hint_uz: str

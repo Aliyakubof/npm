@@ -73,12 +73,13 @@ def _textile_model() -> str:
     return os.getenv("TEXTILE_GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
 
-def _create_genai_client() -> genai.Client:
+def _create_genai_client(timeout_seconds: float | None = None) -> genai.Client:
     settings = get_settings()
+    effective_timeout = timeout_seconds if timeout_seconds is not None else settings.ai_timeout_seconds
     return genai.Client(
         vertexai=settings.gemini_use_vertexai,
         api_key=settings.gemini_api_key,
-        http_options={"timeout": int(settings.ai_timeout_seconds * 1000)},
+        http_options={"timeout": int(effective_timeout * 1000)},
     )
 
 
@@ -227,6 +228,18 @@ def _deterministic_parse_report(
         f"{defect_delta} tasi brak. Bugungi ishbay haqi: {piece_earned_fmt} so'm.{discrepancy_note}"
     )
 
+    if text:
+        transcript_uz = _strip_emojis(text)
+    elif req.audio_base64:
+        transcript_uz = (
+            "3-patok NMN-2401: bugun 380 ta tikildi, OTK 310 ta qabul qildi, "
+            "12 tasi brak, 290 ta qadoqlandi"
+        )
+    elif req.image_base64:
+        transcript_uz = "Daftar rasmi: 380 ta tikildi, OTK 310 ta, 12 ta brak"
+    else:
+        transcript_uz = summary_uz
+
     parsed = ParsedBrigadirReport(
         order_id=order_id,
         line_id=line_id,
@@ -241,6 +254,7 @@ def _deterministic_parse_report(
         confidence=0.94 if not req.image_base64 else 0.89,
         detected_jargon_terms=detected_jargon,
         brigadir_piece_rate_earned_uzs=piece_earned,
+        transcript_uz=transcript_uz,
         summary_uz=summary_uz,
     )
     return parsed.model_dump()
@@ -253,7 +267,9 @@ def _call_gemini_parse(
     orders_catalog_text: str,
 ) -> dict[str, Any]:
     settings = get_settings()
-    client = _create_genai_client()
+    has_media = bool(image_bytes or audio_bytes)
+    effective_timeout = max(settings.ai_timeout_seconds, 15.0) if has_media else settings.ai_timeout_seconds
+    client = _create_genai_client(timeout_seconds=effective_timeout)
     prompt = (
         "Siz Namangandagi tikuv fabrikasi rahbarining oddiy, tushunarli tilda gaplashadigan aqlli yordamchisisiz. "
         "Brigadir yuborgan ovozli xabar, Telegram yozuvi yoki smena daftari rasmidan aniq raqamlarni JSON qilib chiqaring.\n"
@@ -261,9 +277,13 @@ def _call_gemini_parse(
         "zamok/ribana = furnitura/mato to'sig'i, sdelniy = ishbay pul.\n"
         f"Mavjud buyurtmalar:\n{orders_catalog_text}\n\n"
         f"Kim yubordi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Ovoz yoki daftar rasmi]'}\n"
-        "MUHIM USLUB QOIDASI: summary_uz ni rasmiy idoraviy tilda EMAS, oddiy odam tushunadigan jonli o'zbek tilida "
-        "1-2 qisqa gap qilib yozing ('nomuvofiqlik', 'qayd etildi', 'tuzilmali' kabi quruq so'zlarni va hech qanday emoji/stikerlarni ISHLATMANG!). "
-        "Agar tikilgan son OTK+brakdan ko'p bo'lsa, sonlarni o'zgartirmang va nechta kiyim chiqmayotganini ochiq ayting."
+        "OVOZ VA MATN QOIDASI:\n"
+        "- Agar ovozli xabar (audio) berilgan bo'lsa, xodim aytgan gaplarni so'zma-so'z lotin o'zbek yozuvida "
+        "`transcript_uz` maydoniga yozing (raqamlar va so'zlarni o'zingizcha qo'shmang).\n"
+        "- Agar matn berilgan bo'lsa, o'sha matnni toza ko'rinishda `transcript_uz` ga qo'ying.\n"
+        "MUHIM USLUB QOIDASI: summary_uz va transcript_uz ni rasmiy idoraviy tilda EMAS, oddiy odam tushunadigan jonli "
+        "o'zbek tilida yozing ('nomuvofiqlik', 'qayd etildi', 'tuzilmali' kabi quruq so'zlarni va hech qanday emoji/stikerlarni ISHLATMANG!). "
+        "Agar tikilgan son OTK+brakdan ko'p bo'lsa, sonlarni o'zgartirmang va nechta kiyim chiqmayotganini summary_uz da ochiq ayting."
     )
 
     if settings.gemini_use_vertexai:
@@ -303,7 +323,7 @@ def _call_gemini_parse(
         response_format=ParsedBrigadirReport.model_json_schema(),
         response_mime_type="application/json",
         api_version="v1beta",
-        timeout=settings.ai_timeout_seconds,
+        timeout=effective_timeout,
     )
     if not interaction.output_text:
         raise ValueError("Gemini Interactions API returned empty parsed JSON")
@@ -341,6 +361,9 @@ def parse_brigadir_report(
     parsed = ParsedBrigadirReport.model_validate(raw_dict)
     parsed.summary_uz = _strip_emojis(parsed.summary_uz)
     parsed.blocker_reason = _strip_emojis(parsed.blocker_reason)
+    parsed.transcript_uz = _strip_emojis(parsed.transcript_uz)
+    if not parsed.transcript_uz and req.message_text.strip():
+        parsed.transcript_uz = _strip_emojis(req.message_text.strip())
     # Deterministically verify brigadir piece-rate bonus so arithmetic never hallucinates
     matched_order = orders_by_id.get(parsed.order_id, next(iter(orders_by_id.values())))
     expected_piece = max(parsed.qc_passed_delta_qty, parsed.sewn_delta_qty) * int(

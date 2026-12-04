@@ -278,6 +278,12 @@ export function FloorReportView({
                   </span>
                 </div>
 
+                {rep.channel === "telegram_voice" && rep.rawText.trim() && (
+                  <p className="rounded-lg bg-paxta border border-ip px-3 py-2 text-xs text-kulrang leading-relaxed">
+                    Ovozli xabar matni: &ldquo;{rep.rawText}&rdquo;
+                  </p>
+                )}
+
                 <p className="text-[14.5px] text-siyoh leading-relaxed">{rep.parsed.summaryUz}</p>
 
                 {matchedOrder && <SeamTrack order={matchedOrder} variant="compact" />}

@@ -75,6 +75,28 @@ CREATE TABLE IF NOT EXISTS textile_reports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_textile_reports_created_at ON textile_reports(id DESC);
+
+CREATE TABLE IF NOT EXISTS textile_pending_reports (
+    draft_id TEXT PRIMARY KEY,
+    chat_id INTEGER NOT NULL,
+    message_id INTEGER,
+    sender_name TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    transcript_uz TEXT NOT NULL,
+    raw_text TEXT NOT NULL,
+    has_image INTEGER NOT NULL DEFAULT 0,
+    parsed_json TEXT NOT NULL,
+    source_mode TEXT NOT NULL,
+    latency_ms REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS textile_manager_chats (
+    chat_id INTEGER PRIMARY KEY,
+    display_name TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 
