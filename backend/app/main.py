@@ -13,6 +13,8 @@ from app.core.db import init_db
 from app.core.logging import get_logger, request_id_var
 from app.features.analyzer.router import router as analyzer_router
 from app.features.analyzer.service import list_evaluations, seed_demo_data
+from app.features.textile.repository import seed_textile_data
+from app.features.textile.router import router as textile_router
 
 logger = get_logger("hackathon.http")
 
@@ -22,6 +24,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     init_db()
     if not list_evaluations(limit=1):
         seed_demo_data(reset=False)
+    seed_textile_data(reset=False)
     yield
 
 
@@ -70,6 +73,7 @@ def create_app() -> FastAPI:
             request_id_var.reset(token)
 
     app.include_router(analyzer_router)
+    app.include_router(textile_router)
     return app
 
 

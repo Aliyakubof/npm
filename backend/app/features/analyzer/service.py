@@ -6,9 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx
 from google import genai
-from google.genai.errors import APIError
 from pptx import Presentation
 from pptx.util import Inches, Pt
 from pypdf import PdfReader
@@ -19,7 +17,7 @@ from reportlab.pdfgen import canvas
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.logging import get_logger
-from app.core.resilience import DeterministicResilienceEngine
+from app.core.resilience import RECOVERABLE_LLM_ERRORS, DeterministicResilienceEngine
 from app.features.analyzer.schemas import (
     AiAnalysisPayload,
     EvaluationRecord,
@@ -165,6 +163,7 @@ def _call_gemini_live(req: EvaluationRequest) -> dict[str, Any]:
         input=prompt,
         response_format=AiAnalysisPayload.model_json_schema(),
         response_mime_type="application/json",
+        api_version="v1beta",
         timeout=settings.ai_timeout_seconds,
     )
     if not interaction.output_text:
@@ -257,6 +256,7 @@ def stream_evaluation_events(req: EvaluationRequest) -> Iterator[str]:
                     input=prompt,
                     response_format=AiAnalysisPayload.model_json_schema(),
                     response_mime_type="application/json",
+                    api_version="v1beta",
                     stream=True,
                     timeout=settings.ai_timeout_seconds,
                 ):
@@ -272,7 +272,7 @@ def stream_evaluation_events(req: EvaluationRequest) -> Iterator[str]:
             record = _persist_evaluation(req, validated, "live-api", elapsed_ms)
             yield _format_sse("completed", record.model_dump())
             return
-        except (APIError, httpx.HTTPError, TimeoutError, ValueError, RuntimeError, OSError) as exc:
+        except RECOVERABLE_LLM_ERRORS as exc:
             logger.warning(
                 "Streaming LLM call failed; falling back to deterministic stream",
                 extra={"extra_fields": {"error": str(exc)}},
@@ -309,10 +309,17 @@ def seed_demo_data(reset: bool = True) -> list[EvaluationRecord]:
     if reset:
         with get_db() as conn:
             conn.execute("DELETE FROM evaluations")
+    engine = DeterministicResilienceEngine()
     created: list[EvaluationRecord] = []
     for item in SEED_SCENARIOS:
-        rec = evaluate_and_store(EvaluationRequest(**item))
-        created.append(rec)
+        req = EvaluationRequest(**item)
+        result, source_mode, elapsed_ms = engine.execute_with_fallback(
+            namespace=req.category,
+            payload=f"{req.title}::{req.payload}",
+            live_fn=None,
+            fallback_fn=lambda r=req: _deterministic_analyze(r),
+        )
+        created.append(_persist_evaluation(req, result, source_mode, elapsed_ms))
     return list(reversed(created))
 
 

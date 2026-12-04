@@ -1,0 +1,222 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.core.config import get_settings
+from app.core.db import get_db
+from app.features.textile.ai_copilot import (
+    generate_simulation_advice_uz,
+    parse_brigadir_report,
+)
+from app.features.textile.artifacts import (
+    generate_textile_pdf_report,
+    generate_textile_pitch_deck,
+)
+from app.features.textile.dataset import (
+    DEMO_PRESETS,
+    FACTORY_NAME,
+    SUBCONTRACTOR_PARTNERS,
+    USD_TO_UZS,
+)
+from app.features.textile.engine import (
+    build_costed_scenarios,
+    compute_cashflow_30d,
+    compute_dashboard_kpi,
+    compute_order_summary,
+    compute_skill_load,
+    detect_balance_alerts,
+    simulate_intervention_math,
+)
+from app.features.textile.repository import (
+    apply_parsed_report,
+    fetch_all_orders,
+    fetch_all_skills,
+    fetch_order_by_id,
+    fetch_recent_reports,
+    seed_textile_data,
+)
+from app.features.textile.schemas import (
+    DashboardResponse,
+    DemoPreset,
+    IngestRequest,
+    IngestResponse,
+    RuntimeTelemetry,
+    SimulationRequest,
+    SimulationResponse,
+    TextileArtifactResponse,
+)
+
+
+def _get_runtime_telemetry() -> RuntimeTelemetry:
+    settings = get_settings()
+    with get_db() as conn:
+        wal = str(conn.execute("PRAGMA journal_mode;").fetchone()[0]).upper()
+    return RuntimeTelemetry(
+        gemini_model=settings.gemini_model,
+        vertex_express_active=settings.gemini_use_vertexai,
+        live_api_configured=bool(settings.gemini_api_key),
+        demo_fallback_enabled=settings.demo_fallback,
+        db_mode=wal,
+    )
+
+
+def get_dashboard() -> DashboardResponse:
+    """Build complete real-time director dashboard in < 25ms locally."""
+    raw_orders = fetch_all_orders()
+    if not raw_orders:
+        seed_textile_data(reset=False)
+        raw_orders = fetch_all_orders()
+
+    orders = [compute_order_summary(r) for r in raw_orders]
+    orders.sort(
+        key=lambda o: (
+            0 if o.status == "RED" else (1 if o.status == "YELLOW" else 2),
+            -o.money_at_risk_usd,
+        )
+    )
+    alerts = detect_balance_alerts(orders)
+    skills = compute_skill_load(fetch_all_skills())
+    cashflow = compute_cashflow_30d(orders)
+    kpi = compute_dashboard_kpi(orders, cashflow)
+    reports = fetch_recent_reports(limit=12)
+
+    top_risk_order = orders[0]
+    top_scenarios = build_costed_scenarios(top_risk_order, orders)
+
+    return DashboardResponse(
+        factory_name=FACTORY_NAME,
+        currency_rate_uzs=USD_TO_UZS,
+        kpi=kpi,
+        orders=orders,
+        balance_alerts=alerts,
+        skills=skills,
+        cashflow_30d=cashflow,
+        recent_reports=reports,
+        subcontractors=SUBCONTRACTOR_PARTNERS,
+        ai_top_scenarios=top_scenarios,
+        presets=DEMO_PRESETS,
+        runtime=_get_runtime_telemetry(),
+    )
+
+
+def list_presets() -> list[DemoPreset]:
+    return DEMO_PRESETS
+
+
+def ingest_report(req: IngestRequest) -> IngestResponse:
+    """Parse brigadir report via Gemini/fallback, persist deltas, and return live alerts + dashboard."""
+    raw_orders = fetch_all_orders()
+    if not raw_orders:
+        seed_textile_data(reset=False)
+        raw_orders = fetch_all_orders()
+
+    orders_by_id = {str(r["order_id"]): r for r in raw_orders}
+    parsed, source_mode, latency_ms = parse_brigadir_report(req, orders_by_id)
+
+    report_id = apply_parsed_report(
+        sender_name=req.sender_name,
+        channel=req.channel,
+        raw_text=req.message_text,
+        has_image=bool(req.image_base64),
+        parsed=parsed,
+        source_mode=source_mode,
+        latency_ms=latency_ms,
+    )
+
+    dash = get_dashboard()
+    order_alerts = [a for a in dash.balance_alerts if a.order_id == parsed.order_id]
+    target_order = next(
+        (o for o in dash.orders if o.order_id == parsed.order_id),
+        dash.orders[0],
+    )
+    scenarios = build_costed_scenarios(target_order, dash.orders)
+
+    return IngestResponse(
+        report_id=report_id,
+        parsed=parsed,
+        source_mode=source_mode,
+        latency_ms=latency_ms,
+        new_alerts=order_alerts,
+        recommended_scenarios=scenarios,
+        dashboard=dash,
+    )
+
+
+def simulate_what_if(req: SimulationRequest) -> SimulationResponse:
+    """Run deterministic What-If intervention math + grounded Uzbek AI decision summary."""
+    raw_orders = fetch_all_orders()
+    if not raw_orders:
+        seed_textile_data(reset=False)
+        raw_orders = fetch_all_orders()
+
+    target_raw = fetch_order_by_id(req.order_id)
+    if target_raw is None:
+        raise KeyError(f"Buyurtma topilmadi: {req.order_id}")
+
+    all_orders = [compute_order_summary(r) for r in raw_orders]
+    target_order = compute_order_summary(target_raw)
+    sim_math = simulate_intervention_math(target_order, req, all_orders)
+    scenarios = build_costed_scenarios(target_order, all_orders)
+    advice_uz, source_mode, latency_ms = generate_simulation_advice_uz(
+        target_order,
+        req,
+        sim_math,
+        scenarios,
+    )
+
+    return SimulationResponse(
+        order_id=target_order.order_id,
+        order_name=target_order.product_name,
+        before_status=sim_math["before_status"],
+        after_status=sim_math["after_status"],
+        before_delay_days=sim_math["before_delay_days"],
+        after_delay_days=sim_math["after_delay_days"],
+        days_saved=sim_math["days_saved"],
+        before_money_at_risk_usd=sim_math["before_money_at_risk_usd"],
+        after_money_at_risk_usd=sim_math["after_money_at_risk_usd"],
+        intervention_cost_usd=sim_math["intervention_cost_usd"],
+        penalty_saved_usd=sim_math["penalty_saved_usd"],
+        net_benefit_usd=sim_math["net_benefit_usd"],
+        cash_gap_reduced_uzs_mln=sim_math["cash_gap_reduced_uzs_mln"],
+        ai_decision_summary_uz=advice_uz,
+        source_mode=source_mode,
+        latency_ms=latency_ms,
+        scenarios=scenarios,
+        projected_cashflow=sim_math["projected_cashflow"],
+    )
+
+
+def reset_textile_demo() -> DashboardResponse:
+    """1-click reset to clean Namangan demo state in < 30ms."""
+    seed_textile_data(reset=True)
+    return get_dashboard()
+
+
+def export_pitch_deck() -> TextileArtifactResponse:
+    return generate_textile_pitch_deck(get_dashboard())
+
+
+def export_pdf_report() -> TextileArtifactResponse:
+    return generate_textile_pdf_report(get_dashboard())
+
+
+def resolve_textile_artifact(artifact_name: str) -> tuple[Path, str, str] | None:
+    settings = get_settings()
+    catalog: dict[str, tuple[str, str]] = {
+        "pitch-deck": (
+            "tekstil_ai_pitch_deck.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
+        "report-pdf": ("tekstil_ai_report.pdf", "application/pdf"),
+    }
+    entry = catalog.get(artifact_name)
+    if entry is None:
+        return None
+    filename, media_type = entry
+    path = settings.artifacts_dir / filename
+    if not path.exists():
+        if artifact_name == "pitch-deck":
+            export_pitch_deck()
+        else:
+            export_pdf_report()
+    return path, media_type, filename

@@ -44,11 +44,7 @@ def get_settings() -> Settings:
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     vertex_env = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").strip().lower()
-    use_vertexai = (
-        vertex_env in {"1", "true", "yes"}
-        if vertex_env
-        else api_key.startswith("AQ.")
-    )
+    use_vertexai = vertex_env in {"1", "true", "yes"}
 
     return Settings(
         db_path=db_path,

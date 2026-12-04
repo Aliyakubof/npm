@@ -26,6 +26,55 @@ CREATE TABLE IF NOT EXISTS evaluations (
 );
 
 CREATE INDEX IF NOT EXISTS idx_evaluations_created_at ON evaluations(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS textile_orders (
+    order_id TEXT PRIMARY KEY,
+    client_name TEXT NOT NULL,
+    product_name TEXT NOT NULL,
+    business_model TEXT NOT NULL,
+    line_id TEXT NOT NULL,
+    total_qty INTEGER NOT NULL,
+    cut_qty INTEGER NOT NULL,
+    sewn_qty INTEGER NOT NULL,
+    qc_passed_qty INTEGER NOT NULL,
+    defect_qty INTEGER NOT NULL,
+    packed_qty INTEGER NOT NULL,
+    smv_minutes REAL NOT NULL,
+    assigned_workers INTEGER NOT NULL,
+    present_workers INTEGER NOT NULL,
+    absent_overlock INTEGER NOT NULL DEFAULT 0,
+    absent_raspashivka INTEGER NOT NULL DEFAULT 0,
+    deadline_days INTEGER NOT NULL,
+    order_value_usd REAL NOT NULL,
+    daily_penalty_pct REAL NOT NULL,
+    payment_due_days INTEGER NOT NULL,
+    piece_rate_uzs INTEGER NOT NULL,
+    blocker_reason TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS textile_skills (
+    skill_code TEXT PRIMARY KEY,
+    skill_label_uz TEXT NOT NULL,
+    required_count INTEGER NOT NULL,
+    present_count INTEGER NOT NULL,
+    daily_wage_usd REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS textile_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_name TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    raw_text TEXT NOT NULL,
+    has_image INTEGER NOT NULL DEFAULT 0,
+    order_id TEXT NOT NULL,
+    line_id TEXT NOT NULL,
+    parsed_json TEXT NOT NULL,
+    source_mode TEXT NOT NULL,
+    latency_ms REAL NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_textile_reports_created_at ON textile_reports(id DESC);
 """
 
 

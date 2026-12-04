@@ -9,6 +9,33 @@ from typing import Any
 
 import httpx
 from google.genai.errors import APIError
+from pydantic import ValidationError
+
+try:
+    import httpx2  # type: ignore[import-not-found]
+
+    _HTTPX2_ERRORS: tuple[type[Exception], ...] = (httpx2.HTTPError,)
+except ImportError:
+    _HTTPX2_ERRORS = ()
+
+try:
+    from google.genai._gaos.lib.compat_errors import APIError as _InteractionsAPIError
+
+    _INTERACTIONS_ERRORS: tuple[type[Exception], ...] = (_InteractionsAPIError,)
+except ImportError:
+    _INTERACTIONS_ERRORS = ()
+
+RECOVERABLE_LLM_ERRORS: tuple[type[Exception], ...] = (
+    APIError,
+    *_INTERACTIONS_ERRORS,
+    httpx.HTTPError,
+    *_HTTPX2_ERRORS,
+    ValidationError,
+    TimeoutError,
+    ValueError,
+    RuntimeError,
+    OSError,
+)
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -69,7 +96,7 @@ class DeterministicResilienceEngine:
                 cache[cache_key] = result
                 self._write_cache(cache)
                 return result, "live-api", elapsed_ms
-            except (APIError, httpx.HTTPError, TimeoutError, ValueError, RuntimeError, OSError) as exc:
+            except RECOVERABLE_LLM_ERRORS as exc:
                 logger.warning(
                     "Live LLM invocation failed; switching to cache/fallback",
                     extra={"extra_fields": {"namespace": namespace, "error": str(exc)}},
