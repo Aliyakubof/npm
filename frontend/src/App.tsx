@@ -1,222 +1,253 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import {
-  evaluateScenario,
-  exportPdfReport,
-  exportPitchDeck,
-  fetchDiagnostics,
-  fetchEvaluations,
-  seedReset,
-  streamEvaluation,
-} from "./features/analyzer/api";
-import { EvaluatorPanel } from "./features/analyzer/components/EvaluatorPanel";
-import { InspectorPanel } from "./features/analyzer/components/InspectorPanel";
-import { TelemetryHeader } from "./features/analyzer/components/TelemetryHeader";
+  checkLiveAiMode,
+  ingestBrigadirReport,
+  loadTextileDashboard,
+  resetTextileDemo,
+} from "./features/textile/api";
+import { BrigadirPage } from "./features/textile/components/brigadir/BrigadirPage";
+import { ClusterPage } from "./features/textile/components/cluster/ClusterPage";
+import { Sidebar } from "./features/textile/components/layout/Sidebar";
+import { TopBar } from "./features/textile/components/layout/TopBar";
+import { OrdersPage } from "./features/textile/components/orders/OrdersPage";
+import { OverviewPage } from "./features/textile/components/overview/OverviewPage";
+import {
+  applySimulationToDashboard,
+  createBaselineSimulationParams,
+} from "./features/textile/data/simulator";
+import { DICTIONARY } from "./features/textile/i18n";
+import { getCanonicalPath, resolvePageFromPath } from "./features/textile/router";
 import type {
-  ArtifactNotice,
-  DomainCategory,
-  EvaluationRecord,
-  InspectorState,
-  SystemDiagnostics,
-} from "./features/analyzer/types";
+  DashboardViewState,
+  IngestInput,
+  LanguageCode,
+  PageId,
+  SimulationParams,
+} from "./features/textile/types";
 
-function recordToInspectorState(record: EvaluationRecord): InspectorState {
-  return record.source_mode === "live-api"
-    ? { kind: "ready", record }
-    : { kind: "fallback", record };
+const LANG_KEY = "tekstil_copilot_lang";
+
+function getInitialLanguage(): LanguageCode {
+  try {
+    const saved = window.localStorage.getItem(LANG_KEY);
+    if (saved === "uz" || saved === "ru" || saved === "en") {
+      return saved;
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+  return "uz";
 }
 
 export function App(): React.JSX.Element {
-  const [diagnostics, setDiagnostics] = useState<SystemDiagnostics | null>(null);
-  const [items, setItems] = useState<EvaluationRecord[]>([]);
-  const [inspector, setInspector] = useState<InspectorState>({ kind: "loading" });
-  const [title, setTitle] = useState<string>("Distributed Saga & Idempotent Outbox");
-  const [category, setCategory] = useState<DomainCategory>("architecture");
-  const [payload, setPayload] = useState<string>(
-    "Order pipeline using transactional outbox, WAL persistence, idempotency key validation, and circuit-breaker fallback with 5s timeout."
+  const [lang, setLang] = useState<LanguageCode>(getInitialLanguage);
+  const [activePage, setActivePage] = useState<PageId>(() =>
+    resolvePageFromPath(window.location.pathname)
   );
-  const [busy, setBusy] = useState<boolean>(false);
-  const [notice, setNotice] = useState<ArtifactNotice | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [liveAiEnabled, setLiveAiEnabled] = useState<boolean>(false);
+  const [viewState, setViewState] = useState<DashboardViewState>({ kind: "loading" });
+  const [simParams, setSimParams] = useState<SimulationParams>(() =>
+    createBaselineSimulationParams("ord-304")
+  );
 
-  async function refreshAll(preferred?: EvaluationRecord): Promise<void> {
-    setErrorMessage(null);
+  const t = DICTIONARY[lang];
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    const initialPage = resolvePageFromPath(window.location.pathname);
+    const canonical = getCanonicalPath(initialPage);
+    if (window.location.pathname !== canonical) {
+      window.history.replaceState(null, "", canonical);
+    }
+
+    function handlePopState(): void {
+      setActivePage(resolvePageFromPath(window.location.pathname));
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  async function initLoad(): Promise<void> {
+    setViewState({ kind: "loading" });
     try {
-      const [diagData, itemsData] = await Promise.all([
-        fetchDiagnostics(),
-        fetchEvaluations(),
+      const [liveAi, data] = await Promise.all([
+        checkLiveAiMode(),
+        loadTextileDashboard(),
       ]);
-      setDiagnostics(diagData);
-      setItems(itemsData);
-      const next = preferred ?? itemsData[0];
-      if (next) {
-        setInspector(recordToInspectorState(next));
-      }
+      setLiveAiEnabled(liveAi);
+      setViewState({ kind: "ready", data });
+      setSimParams(createBaselineSimulationParams(data.orders[0]?.id ?? "ord-304"));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to connect to backend API";
-      setErrorMessage(msg);
-      setInspector({ kind: "error", message: msg });
+      const msg = err instanceof Error ? err.message : "Failed to load dashboard";
+      setViewState({ kind: "error", message: msg });
     }
   }
 
   useEffect(() => {
-    void refreshAll();
+    void initLoad();
   }, []);
 
-  async function handleRunSync(): Promise<void> {
-    setBusy(true);
-    setErrorMessage(null);
+  function handleLanguageChange(nextLang: LanguageCode): void {
+    setLang(nextLang);
     try {
-      const created = await evaluateScenario({ title, category, payload });
-      await refreshAll(created);
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Evaluation request failed");
-    } finally {
-      setBusy(false);
+      window.localStorage.setItem(LANG_KEY, nextLang);
+    } catch {
+      // Ignore storage restriction
     }
   }
 
-  async function handleRunStream(): Promise<void> {
-    setBusy(true);
-    setErrorMessage(null);
-    let streamBuffer = "";
-    let streamMode = "initializing";
-    setInspector({ kind: "streaming", mode: streamMode, buffer: "" });
+  function handleNavigate(page: PageId, orderId?: string): void {
+    const targetPath = getCanonicalPath(page);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, "", targetPath);
+    }
+    setActivePage(page);
+    if (orderId) {
+      setSimParams((prev) => ({ ...prev, orderId }));
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleIngest(input: IngestInput): Promise<void> {
+    if (viewState.kind !== "ready") {
+      return;
+    }
+    const previous = viewState.data;
+    setViewState({ kind: "busy", data: previous });
     try {
-      await streamEvaluation(
-        { title, category, payload },
-        {
-          onStatus: (mode) => {
-            streamMode = mode;
-            setInspector({ kind: "streaming", mode: streamMode, buffer: streamBuffer });
-          },
-          onDelta: (chunk) => {
-            streamBuffer += chunk;
-            setInspector({ kind: "streaming", mode: streamMode, buffer: streamBuffer });
-          },
-          onCompleted: (record) => {
-            void refreshAll(record);
-          },
-        }
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Streaming evaluation failed";
-      setErrorMessage(msg);
-      setInspector({ kind: "error", message: msg });
-    } finally {
-      setBusy(false);
+      const updated = await ingestBrigadirReport(previous, input);
+      setViewState({ kind: "ready", data: updated });
+      const matched = updated.orders.find((o) => o.code === updated.pripiskaAlert.orderCode);
+      if (matched) {
+        setSimParams(createBaselineSimulationParams(matched.id));
+      }
+    } catch {
+      setViewState({ kind: "ready", data: previous });
     }
   }
 
-  async function handleSeedReset(): Promise<void> {
-    setBusy(true);
-    setErrorMessage(null);
+  async function handleResetDemo(): Promise<void> {
+    if (viewState.kind === "loading" || viewState.kind === "error") {
+      void initLoad();
+      return;
+    }
+    const previous = viewState.data;
+    setViewState({ kind: "busy", data: previous });
     try {
-      const seeded = await seedReset();
-      await refreshAll(seeded[0]);
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Seed operation failed");
-    } finally {
-      setBusy(false);
+      const fresh = await resetTextileDemo();
+      setViewState({ kind: "ready", data: fresh });
+      setSimParams(createBaselineSimulationParams(fresh.orders[0]?.id ?? "ord-304"));
+    } catch {
+      setViewState({ kind: "ready", data: previous });
     }
   }
 
-  async function handleExportDeck(): Promise<void> {
-    setBusy(true);
-    setErrorMessage(null);
-    try {
-      const deck = await exportPitchDeck();
-      setNotice({
-        label: "Pitch Deck (.pptx)",
-        downloadUrl: deck.download_url,
-        meta: `${deck.slide_count} slides from ${deck.generated_from_records} records`,
-      });
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Pitch deck export failed");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const busy = viewState.kind === "busy" || viewState.kind === "loading";
+  const baselineData =
+    viewState.kind === "ready" || viewState.kind === "busy" ? viewState.data : null;
 
-  async function handleExportPdf(): Promise<void> {
-    setBusy(true);
-    setErrorMessage(null);
-    try {
-      const pdf = await exportPdfReport();
-      setNotice({
-        label: "Executive Report (.pdf)",
-        downloadUrl: pdf.download_url,
-        meta: `${pdf.page_count} page(s) from ${pdf.generated_from_records} records`,
-      });
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "PDF report export failed");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const simulated = baselineData
+    ? applySimulationToDashboard(baselineData, simParams)
+    : null;
 
-  const selectedId =
-    inspector.kind === "ready" || inspector.kind === "fallback" ? inspector.record.id : null;
+  const activeData = simulated?.dashboard ?? null;
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
-      <TelemetryHeader
-        diagnostics={diagnostics}
-        busy={busy}
-        onSeedReset={() => void handleSeedReset()}
-        onExportDeck={() => void handleExportDeck()}
-        onExportPdf={() => void handleExportPdf()}
+    <div className="min-h-screen w-full flex items-start bg-[#F8FAFC]">
+      <Sidebar
+        activePage={activePage}
+        t={t}
+        redOrdersCount={activeData?.redOrdersCount ?? 0}
+        liveAiEnabled={liveAiEnabled}
+        collapsed={sidebarCollapsed}
+        mobileOpen={mobileMenuOpen}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onSelectPage={(page) => handleNavigate(page)}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {errorMessage && (
-        <div className="mx-6 mt-4 px-4 py-2.5 rounded border border-rose-500/40 bg-rose-500/10 text-rose-200 text-xs font-mono flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      {notice && (
-        <div className="mx-6 mt-4 px-4 py-2.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-200 text-xs font-mono flex flex-wrap items-center justify-between gap-2">
-          <span>
-            {notice.label} ready ({notice.meta})
-          </span>
-          <div className="flex items-center gap-4">
-            <a
-              href={notice.downloadUrl}
-              download
-              className="inline-flex items-center gap-1.5 text-emerald-100 hover:text-white underline font-semibold"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download Artifact
-            </a>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="text-emerald-300 hover:text-white underline cursor-pointer"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
-
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6">
-        <EvaluatorPanel
-          title={title}
-          category={category}
-          payload={payload}
-          items={items}
-          selectedId={selectedId}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopBar
+          activePage={activePage}
+          lang={lang}
+          t={t}
           busy={busy}
-          onTitleChange={setTitle}
-          onCategoryChange={setCategory}
-          onPayloadChange={setPayload}
-          onRunSync={() => void handleRunSync()}
-          onRunStream={() => void handleRunStream()}
-          onSelect={(record) => setInspector(recordToInspectorState(record))}
+          onLanguageChange={handleLanguageChange}
+          onResetDemo={() => void handleResetDemo()}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
-        <InspectorPanel state={inspector} />
-      </main>
+
+        <main className="flex-1 min-w-0 w-full p-5 sm:p-6 max-w-[1440px] mx-auto">
+          {viewState.kind === "loading" && (
+            <div className="enterprise-card rounded-xl p-12 flex items-center justify-center gap-3 text-sm font-semibold text-slate-600">
+              <Loader2 className="h-5 w-5 animate-spin text-[#10B981]" />
+              <span>{t.loading}</span>
+            </div>
+          )}
+
+          {viewState.kind === "error" && (
+            <div className="enterprise-card rounded-xl p-12 flex flex-col items-center justify-center gap-4">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#991B1B]">
+                <AlertTriangle className="h-5 w-5" />
+                <span>{viewState.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void initLoad()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {t.retry}
+              </button>
+            </div>
+          )}
+
+          {baselineData && activeData && simulated && (
+            <>
+              {activePage === "overview" && (
+                <OverviewPage
+                  lang={lang}
+                  t={t}
+                  data={activeData}
+                  onNavigate={handleNavigate}
+                />
+              )}
+              {activePage === "brigadir" && (
+                <BrigadirPage
+                  lang={lang}
+                  t={t}
+                  messages={activeData.messages}
+                  busy={busy}
+                  onSendIngest={(input) => void handleIngest(input)}
+                />
+              )}
+              {activePage === "orders" && (
+                <OrdersPage
+                  lang={lang}
+                  t={t}
+                  baselineData={baselineData}
+                  activeData={activeData}
+                  simParams={simParams}
+                  simOutcome={simulated.outcome}
+                  onChangeSimParams={setSimParams}
+                  onResetWhatIf={() =>
+                    setSimParams(createBaselineSimulationParams(simParams.orderId))
+                  }
+                />
+              )}
+              {activePage === "cluster" && (
+                <ClusterPage lang={lang} t={t} data={activeData} />
+              )}
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
