@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import os
 import time
 import uuid
@@ -18,6 +20,7 @@ from app.features.analyzer.router import router as analyzer_router
 from app.features.analyzer.service import list_evaluations, seed_demo_data
 from app.features.textile.repository import seed_textile_data
 from app.features.textile.router import router as textile_router
+from app.features.textile.telegram_bridge import run_telegram_polling_loop
 
 logger = get_logger("hackathon.http")
 
@@ -28,7 +31,23 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if not list_evaluations(limit=1):
         seed_demo_data(reset=False)
     seed_textile_data(reset=False)
-    yield
+
+    tg_task: asyncio.Task[None] | None = None
+    should_poll = (
+        bool(os.getenv("TELEGRAM_BOT_TOKEN", "").strip())
+        and os.getenv("TELEGRAM_AUTO_POLL", "1") != "0"
+        and "PYTEST_CURRENT_TEST" not in os.environ
+    )
+    if should_poll:
+        tg_task = asyncio.create_task(run_telegram_polling_loop())
+
+    try:
+        yield
+    finally:
+        if tg_task is not None:
+            tg_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await tg_task
 
 
 def create_app() -> FastAPI:

@@ -297,6 +297,9 @@ class TelegramStatusResponse(BaseModel):
 
     configured: bool
     mode: Literal["live-bot-ready", "simulator-only"]
+    bot_username: str | None = None
+    bot_link: str | None = None
+    polling_active: bool = False
     webhook_path: str
     poll_endpoint: str
     hint_uz: str

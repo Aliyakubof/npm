@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backend = Join-Path $root "backend"
 $py = Join-Path $backend ".venv\Scripts\python.exe"
@@ -18,7 +18,7 @@ function Report-Check {
     if ($Status -eq "FAIL") { $script:failures++ }
 }
 
-Write-Host "`n=== TEKSTIL AI OPERATSION KOPILOT — PREFLIGHT CHECK ===`n" -ForegroundColor Cyan
+Write-Host "`n=== TEKSTIL AI OPERATSION KOPILOT - PREFLIGHT CHECK ===`n" -ForegroundColor Cyan
 
 # 1. .env & Gemini config
 $envPath = Join-Path $root ".env"
@@ -59,7 +59,7 @@ try {
         Report-Check "Deterministic DB seed" "FAIL" "seed failed"
     }
 
-    $artOut = & $py -c "from app.features.textile.service import export_pitch_deck, export_pdf_report; d = export_pitch_deck(); p = export_pdf_report(); print(f'PPTX={d.item_count} slides, PDF={p.item_count} pages')"
+    $artOut = & $py -c "from app.features.textile.service import export_pitch_deck, export_pdf_report; d = export_pitch_deck(); p = export_pdf_report(); print('PPTX=' + str(d.item_count) + ' slides, PDF=' + str(p.item_count) + ' pages')"
     if ($LASTEXITCODE -eq 0) {
         Report-Check "10-Slide PPTX & PDF export" "PASS" ($artOut -join " ")
     } else {

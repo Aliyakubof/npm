@@ -111,10 +111,26 @@ async def test_full_textile_http_demo_flow_and_artifacts(
     assert audio_resp.status_code == 200
     assert "ovozli_xabar" in audio_resp.json()["parsed"]["detected_jargon_terms"]
 
-    # 6. Telegram status & webhook update ingestion
+    # 6. Telegram status, slash commands, & webhook update ingestion
     tg_status = await textile_http_client.get("/api/textile/telegram/status")
     assert tg_status.status_code == 200
-    assert tg_status.json()["mode"] == "simulator-only"
+    tg_json = tg_status.json()
+    assert tg_json["mode"] == "simulator-only"
+    assert tg_json["polling_active"] is False
+
+    tg_cmd = await textile_http_client.post(
+        "/api/textile/telegram/webhook",
+        json={
+            "update_id": 1000,
+            "message": {
+                "chat": {"id": 999111},
+                "from": {"first_name": "Rahbar"},
+                "text": "/holat",
+            },
+        },
+    )
+    assert tg_cmd.status_code == 200
+    assert tg_cmd.json()["processed_count"] == 0
 
     tg_webhook = await textile_http_client.post(
         "/api/textile/telegram/webhook",

@@ -186,6 +186,9 @@ export interface ApplyDecisionResponse {
 export interface TelegramStatusResponse {
   configured: boolean;
   mode: "live-bot-ready" | "simulator-only";
+  bot_username: string | null;
+  bot_link: string | null;
+  polling_active: boolean;
   webhook_path: string;
   poll_endpoint: string;
   hint_uz: string;
