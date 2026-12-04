@@ -140,7 +140,7 @@ test("son jamidan oshsa ulush 1 da to'xtaydi", () => {
 
 ---
 
-### Task 5: Sexdan xabar, sarlavha va mobil
+### Task 5: Sehdan xabar, sarlavha va mobil
 
 **Files:**
 - Modify: `frontend/src/App.tsx`

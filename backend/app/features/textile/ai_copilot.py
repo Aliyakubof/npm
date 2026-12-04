@@ -273,7 +273,7 @@ def _call_gemini_parse(
     prompt = (
         "Siz Namangandagi tikuv fabrikasi rahbarining oddiy, tushunarli tilda gaplashadigan aqlli yordamchisisiz. "
         "Brigadir yuborgan ovozli xabar, Telegram yozuvi yoki smena daftari rasmidan aniq raqamlarni JSON qilib chiqaring.\n"
-        "Sex so'zlari: patok/liniya = tikuv qatori, kroy = bichish, peredelka = qayta tikish/brak, "
+        "Seh so'zlari: patok/liniya = tikuv qatori, kroy = bichish, peredelka = qayta tikish/brak, "
         "zamok/ribana = furnitura/mato to'sig'i, sdelniy = ishbay pul.\n"
         f"Mavjud buyurtmalar:\n{orders_catalog_text}\n\n"
         f"Kim yubordi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Ovoz yoki daftar rasmi]'}\n"

@@ -40,7 +40,7 @@ Shkala: 13 / 15 / 17 / 22 / 34 px.
 ## Yondashuvlar (ko'rib chiqilgan)
 - **A. Chok** — tanlandi: mavzuga xos, muammoni ko'rsatadi, sodda.
 - B. Atlas naqshi — rad etildi: "suvenir" xavfi, anor rangi qizil holat bilan adashadi.
-- C. Sex taxtasi — rad etildi asosiy uslub sifatida; undan faqat katta tugmalar va mobil moslashuv olindi.
+- C. Seh taxtasi — rad etildi asosiy uslub sifatida; undan faqat katta tugmalar va mobil moslashuv olindi.
 
 ## Quruvchiga qoldirilganlar
 SVG yoki div bilan chizish, aniq px oraliqlar, ikonka tanlovi (lucide ichidan).

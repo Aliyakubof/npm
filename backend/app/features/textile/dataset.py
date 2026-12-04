@@ -236,7 +236,7 @@ INITIAL_SKILLS: list[dict[str, Any]] = [
 SUBCONTRACTOR_PARTNERS: list[SubcontractorPartner] = [
     SubcontractorPartner(
         partner_id="SUB-NAM-01",
-        name="Chortoq Trikotaj Sexi (ishonchli hamkor)",
+        name="Chortoq Trikotaj Sehi (ishonchli hamkor)",
         district="Namangan, Chortoq",
         specialty="Polo va futbolka tikish",
         free_daily_capacity_qty=450,
@@ -246,7 +246,7 @@ SUBCONTRACTOR_PARTNERS: list[SubcontractorPartner] = [
     ),
     SubcontractorPartner(
         partner_id="SUB-NAM-02",
-        name="Kosonsoy Tikuv Sexi (ishonchli hamkor)",
+        name="Kosonsoy Tikuv Sehi (ishonchli hamkor)",
         district="Namangan, Kosonsoy",
         specialty="Qalin xudi va sport kiyimlari",
         free_daily_capacity_qty=280,
@@ -256,7 +256,7 @@ SUBCONTRACTOR_PARTNERS: list[SubcontractorPartner] = [
     ),
     SubcontractorPartner(
         partner_id="SUB-NAM-03",
-        name="Davlatobod Bolalar Kiyimi Sexi",
+        name="Davlatobod Bolalar Kiyimi Sehi",
         district="Namangan, Davlatobod",
         specialty="Bolalar kiyimi (xizmatga tikish)",
         free_daily_capacity_qty=600,

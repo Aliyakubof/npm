@@ -436,9 +436,9 @@ def build_costed_scenarios(
         ),
         ActionScenario(
             scenario_id="SUBCONTRACT",
-            title_uz="Bir qismini ishonchli hamkor sexga berish",
+            title_uz="Bir qismini ishonchli hamkor sehga berish",
             description_uz=(
-                f"O'zimiz tekshirgan Chortoq/Kosonsoy hamkor sexiga {sub_qty} ta kiyimni tikishga berish "
+                f"O'zimiz tekshirgan Chortoq/Kosonsoy hamkor sehiga {sub_qty} ta kiyimni tikishga berish "
                 f"(sifat 98%+). Shu bilan {res_sub['days_saved']} kun vaqt yutasiz."
             ),
             extra_cost_usd=res_sub["intervention_cost_usd"],

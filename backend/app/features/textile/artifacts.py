@@ -165,7 +165,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
         3.2,
         10.8,
         1.1,
-        "Tikuv sexidagi yo'qotish, yashirin brak va kechikishni 5 kun oldin to'xtatadigan eng sodda Telegram yordamchi.",
+        "Tikuv sehidagi yo'qotish, yashirin brak va kechikishni 5 kun oldin to'xtatadigan eng sodda Telegram yordamchi.",
         size=22,
         color=INK_MUTED,
     )
@@ -188,7 +188,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
     _add_header(
         s2,
         "01 · FABRIKADAGI 5 TA HAQIQIY MUAMMO",
-        "Namangan tikuv sexlari har kuni qayerda pul yo'qotadi?",
+        "Namangan tikuv sehlari har kuni qayerda pul yo'qotadi?",
         2,
         "0:20-0:55: Har bir tekstil rahbari boshidan o'tkazadigan 5 ta real og'riq.",
     )
@@ -238,14 +238,14 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
     _add_header(
         s4,
         "03 · ATIGI 3 TA ODDIY QADAM",
-        "Sexda kompyuter kerak emas — hamma narsa Telegramda",
+        "Sehda kompyuter kerak emas — hamma narsa Telegramda",
         4,
         "1:25-1:50: Brigadirdan rahbargacha 3 ta tushunarli qadam.",
     )
     steps_3 = [
         ("1-QADAM", "Brigadir Telegramda yuboradi", "Ovozli xabar, qisqa matn yoki daftar rasmini @Textile_1_bot ga tashlaydi.\n\nBot esa darrov brigadirga BUGUNGI ISHBAY PULINI hisoblab qaytaradi!", SKY),
         ("2-QADAM", "Tizim muammoni tutadi", "AI yozuv/rasmni o'qiydi, aniq formula esa:\n• Nechta kiyim chiqmayapti?\n• Necha kun kechikyapti?\n• Qancha jarima xavfi bor?\nshuni 2 soniyada chiqaradi.", AMBER),
-        ("3-QADAM", "Rahbar 1 tugma bilan yechadi", "Rahbar ekranida 3 ta tayyor yechim chiqadi:\n• Boshqa liniyadan odam qo'yish\n• Kechki smena ochish\n• Hamkor sexga berish\nEng foydalisini 1 bosishda tanlaydi!", EMERALD),
+        ("3-QADAM", "Rahbar 1 tugma bilan yechadi", "Rahbar ekranida 3 ta tayyor yechim chiqadi:\n• Boshqa liniyadan odam qo'yish\n• Kechki smena ochish\n• Hamkor sehga berish\nEng foydalisini 1 bosishda tanlaydi!", EMERALD),
     ]
     for idx, (tag, title_s, body_s, clr) in enumerate(steps_3):
         x = 0.65 + idx * 4.1
@@ -305,7 +305,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
     )
     stages = [
         ("1. Oson yuborish", "Brigadir Telegramdan\novoz, matn yoki\ndaftar rasmi yuboradi"),
-        ("2. Gemini AI o'qiydi", "Sex so'zlari va\nqo'lyozmani toza\nraqamlarga ajratadi"),
+        ("2. Gemini AI o'qiydi", "Seh so'zlari va\nqo'lyozmani toza\nraqamlarga ajratadi"),
         ("3. Aniq hisob-kitob", "Python formulalari\nkechikish, farq va\npulni 100% aniq sanaydi"),
         ("4. Tayyor maslahat", "Rahbarga o'zbek tilida\n3 ta foydali yechim +\noflayn himoya"),
     ]
@@ -320,7 +320,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
     _add_header(
         s7,
         "06 · ISHONCHLI VA TEZKOR",
-        "Sexda internet sekinlashsa ham tizim to'xtab qolmaydi",
+        "Sehda internet sekinlashsa ham tizim to'xtab qolmaydi",
         7,
         "3:15-3:35: Tezlik va oflayn ishlash kafolati.",
     )
@@ -343,7 +343,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
         1.25,
         f"Topilgan muammolar: {len(dash.balance_alerts)} ta  |  "
         f"Ishga chiqish ko'rsatkichi: {dash.kpi.overall_efficiency_pct}%  |  "
-        f"Ishonchli hamkor sexlar: {len(dash.subcontractors)} ta",
+        f"Ishonchli hamkor sehlar: {len(dash.subcontractors)} ta",
         size=16,
         bold=True,
         color=INK_PRIMARY,
@@ -354,13 +354,13 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
     _add_header(
         s8,
         "07 · KENGAYISH REJASI",
-        "Namangandagi 5 ta sexdan butun O'zbekistongacha",
+        "Namangandagi 5 ta sehdan butun O'zbekistongacha",
         8,
-        "3:35-4:10: Klaster va uning ishonchli hamkor sexlari — sirlar 100% yopiq!",
+        "3:35-4:10: Klaster va uning ishonchli hamkor sehlari — sirlar 100% yopiq!",
     )
     phases = [
-        ("1-bosqich · 1-3 oy", "Namangan Piloti", "5-10 ta o'rta tikuv sexida (50-300 xodim) ishga tushiramiz. Kechikish va yashirin brakni 20-30% kamaytiramiz."),
-        ("2-bosqich · 4-8 oy", "Klaster va Hamkor Sexlar", "Yirik eksport klasteri va uning o'zi tanlagan 10-30 ta hamkor sexlari uchun yopiq nazorat (raqobatchiga ko'rinmaydi!)."),
+        ("1-bosqich · 1-3 oy", "Namangan Piloti", "5-10 ta o'rta tikuv sehida (50-300 xodim) ishga tushiramiz. Kechikish va yashirin brakni 20-30% kamaytiramiz."),
+        ("2-bosqich · 4-8 oy", "Klaster va Hamkor Sehlar", "Yirik eksport klasteri va uning o'zi tanlagan 10-30 ta hamkor sehlari uchun yopiq nazorat (raqobatchiga ko'rinmaydi!)."),
         ("3-bosqich · 9-18 oy", "Butun O'zbekiston", "Andijon, Farg'ona, Toshkent, Buxoro va Samarqand fabrikalariga oylik obuna + 1C bilan ulanish."),
     ]
     for idx, (tm, tt, td) in enumerate(phases):
@@ -380,7 +380,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
         "4:10-4:35: Oddiy va tushunarli oylik narxlar.",
     )
     _add_card(s9, 0.65, 1.75, 5.8, 4.6)
-    _add_text(s9, 0.95, 2.1, 5.2, 0.5, "O'rta tikuv sexi (50-300 ishchi)", size=20, bold=True, color=SKY)
+    _add_text(s9, 0.95, 2.1, 5.2, 0.5, "O'rta tikuv sehi (50-300 ishchi)", size=20, bold=True, color=SKY)
     _add_text(s9, 0.95, 2.8, 5.2, 0.9, "$99 - $199 / oy", size=40, bold=True, color=EMERALD)
     _add_text(
         s9,
@@ -395,7 +395,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
         color=INK_PRIMARY,
     )
     _add_card(s9, 6.85, 1.75, 5.8, 4.6)
-    _add_text(s9, 7.15, 2.1, 5.2, 0.5, "Yirik klaster + hamkor sexlar", size=20, bold=True, color=AMBER)
+    _add_text(s9, 7.15, 2.1, 5.2, 0.5, "Yirik klaster + hamkor sehlar", size=20, bold=True, color=AMBER)
     _add_text(s9, 7.15, 2.8, 5.2, 0.9, "$490 - $900 / oy", size=40, bold=True, color=AMBER)
     _add_text(
         s9,
@@ -403,7 +403,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
         3.9,
         5.2,
         2.0,
-        "• Klaster va 20 tagacha ishonchli hamkor sexni bir joydan ko'rish\n"
+        "• Klaster va 20 tagacha ishonchli hamkor sehni bir joydan ko'rish\n"
         "• Har bir korxona ma'lumoti alohida va maxfiy saqlanadi\n"
         "• Buxgalteriya (1C) ga tayyor hisobot chiqarish.",
         size=14,
