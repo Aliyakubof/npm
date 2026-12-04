@@ -28,6 +28,7 @@ from app.features.textile.engine import (
     simulate_intervention_math,
 )
 from app.features.textile.repository import (
+    apply_order_intervention,
     apply_parsed_report,
     fetch_all_orders,
     fetch_all_skills,
@@ -36,6 +37,7 @@ from app.features.textile.repository import (
     seed_textile_data,
 )
 from app.features.textile.schemas import (
+    ApplyDecisionResponse,
     DashboardResponse,
     DemoPreset,
     IngestRequest,
@@ -183,6 +185,24 @@ def simulate_what_if(req: SimulationRequest) -> SimulationResponse:
         latency_ms=latency_ms,
         scenarios=scenarios,
         projected_cashflow=sim_math["projected_cashflow"],
+    )
+
+
+def apply_what_if_decision(req: SimulationRequest) -> ApplyDecisionResponse:
+    """Commit director's approved What-If intervention to SQLite and return refreshed dashboard."""
+    sim = simulate_what_if(req)
+    applied = apply_order_intervention(
+        order_id=req.order_id,
+        extra_overlock=req.extra_overlock,
+        extra_raspashivka=req.extra_raspashivka,
+        subcontract_qty=req.subcontract_qty,
+        resolve_blocker=req.resolve_blocker,
+        overtime_hours=req.overtime_hours,
+    )
+    return ApplyDecisionResponse(
+        applied=applied,
+        simulation=sim,
+        dashboard=get_dashboard(),
     )
 
 

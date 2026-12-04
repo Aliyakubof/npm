@@ -13,7 +13,11 @@
 | `GET` | `/api/textile/dashboard` | To'liq Rahbar paneli: KPI, 8 ta Namangan buyurtma (svetofor), Pripiska/Balans alertlari, Kadr yuklamasi, 30 kunlik Kassa, Subpudrat hamkorlar, 4 ta Preset, Top 3 AI qaror | `< 25ms` lokal SQLite WAL |
 | `GET` | `/api/textile/presets` | Chap panel (Brigadir Simulyatori) uchun 4 ta 1-click tayyor Namangan ssenariy | `< 5ms` |
 | `POST` | `/api/textile/ingest` | Brigadir matn/ovoz transkripti yoki daftar rasmi (`image_base64`) -> Gemini parsing + balans tekshiruvi + yangilangan to'liq `dashboard` | `<= 6s` live / `< 10ms` fallback |
-| `POST` | `/api/textile/simulate` | Jonli **What-If** simulyatsiyasi -> Before/After muddat, jarima tejovi, sof foyda, yangi kassa va o'zbekcha AI qaror | `<= 6s` live / `< 10ms` fallback |
+| `POST` | `/api/textile/simulate` | Jonli **What-If** simulyatsiyasi -> Before/After muddat, jarima tejovi, sof foyda, yangi kassa va o'zbekcha AI qaror | `<= 8s` live / `< 10ms` fallback |
+| `POST` | `/api/textile/apply` | Rahbar tanlagan What-If qarorini **jonli DB ga qo'llash** (buyurtma `RED -> GREEN` ga o'tadi, `Money-at-Risk` tushadi) | `< 25ms` + AI summary |
+| `GET` | `/api/textile/telegram/status` | Jonli Telegram Bot holati (`live-bot-ready` yoki `simulator-only`) | `< 5ms` |
+| `POST` | `/api/textile/telegram/webhook` | Haqiqiy Telegram Bot API `Update` JSON qabul qilib brigadirga avto-sdelniy javob qaytarish | `<= 8s` |
+| `POST` | `/api/textile/telegram/poll-once` | Localhostda webhook'siz real Telegram botdan yangi xabarlarni 1 bosishda tortish | `<= 6s` |
 | `POST` | `/api/textile/reset` | 1-click **Reset Demo** (toza Namangan holatiga qaytarish) | `< 30ms` |
 | `POST` | `/api/textile/pitch-deck` | Jonli DB ma'lumotlaridan 10 slaydli Dark-Editorial `.pptx` yaratish | `< 300ms` |
 | `POST` | `/api/textile/report-pdf` | Jonli DB ma'lumotlaridan Executive `.pdf` hisobot yaratish | `< 200ms` |
@@ -169,6 +173,22 @@ export interface IngestRequest {
   message_text: string;
   image_base64?: string | null;
   image_mime_type?: "image/png" | "image/jpeg" | "image/webp" | null;
+  audio_base64?: string | null;
+  audio_mime_type?: "audio/ogg" | "audio/webm" | "audio/mp3" | "audio/wav" | "audio/mpeg" | null;
+}
+
+export interface ApplyDecisionResponse {
+  applied: boolean;
+  simulation: SimulationResponse;
+  dashboard: DashboardResponse;
+}
+
+export interface TelegramStatusResponse {
+  configured: boolean;
+  mode: "live-bot-ready" | "simulator-only";
+  webhook_path: string;
+  poll_endpoint: string;
+  hint_uz: string;
 }
 
 export interface StoredReportItem {

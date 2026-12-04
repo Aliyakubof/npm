@@ -179,6 +179,65 @@ def apply_parsed_report(
         return int(cursor.lastrowid or 0)
 
 
+def apply_order_intervention(
+    order_id: str,
+    extra_overlock: int,
+    extra_raspashivka: int,
+    subcontract_qty: int,
+    resolve_blocker: bool,
+    overtime_hours: float,
+) -> bool:
+    """Persist a director-approved What-If decision onto the live SQLite order record."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM textile_orders WHERE order_id = ?",
+            (order_id,),
+        ).fetchone()
+        if row is None:
+            return False
+
+        new_present = int(row["present_workers"]) + extra_overlock + extra_raspashivka
+        new_abs_ov = max(0, int(row["absent_overlock"]) - extra_overlock)
+        new_abs_ra = max(0, int(row["absent_raspashivka"]) - extra_raspashivka)
+        total_qty = int(row["total_qty"])
+        new_qc = min(total_qty, int(row["qc_passed_qty"]) + subcontract_qty)
+        new_sewn = max(int(row["sewn_qty"]), new_qc)
+        new_cut = max(int(row["cut_qty"]), new_sewn)
+        new_packed = min(new_qc, int(row["packed_qty"]) + subcontract_qty)
+
+        # If director approved overtime + OTK reconciliation, clear unlogged discrepancy too
+        if resolve_blocker or overtime_hours >= 2.0:
+            new_qc = max(new_qc, int(row["sewn_qty"]) - int(row["defect_qty"]))
+
+        # Effective deadline cushion from extra overtime hours
+        deadline_bonus = 1 if overtime_hours >= 2.0 else 0
+        new_deadline = int(row["deadline_days"]) + deadline_bonus
+        new_blocker = "" if resolve_blocker else str(row["blocker_reason"])
+
+        conn.execute(
+            """
+            UPDATE textile_orders
+            SET cut_qty = ?, sewn_qty = ?, qc_passed_qty = ?, packed_qty = ?,
+                present_workers = ?, absent_overlock = ?, absent_raspashivka = ?,
+                deadline_days = ?, blocker_reason = ?
+            WHERE order_id = ?
+            """,
+            (
+                new_cut,
+                new_sewn,
+                new_qc,
+                new_packed,
+                new_present,
+                new_abs_ov,
+                new_abs_ra,
+                new_deadline,
+                new_blocker,
+                order_id,
+            ),
+        )
+        return True
+
+
 def fetch_recent_reports(limit: int = 12) -> list[StoredReportItem]:
     with get_db() as conn:
         rows = conn.execute(

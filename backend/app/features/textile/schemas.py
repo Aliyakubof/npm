@@ -178,13 +178,17 @@ class IngestRequest(BaseModel):
     message_text: str = Field(default="", max_length=2000)
     image_base64: str | None = Field(default=None, max_length=7_500_000)
     image_mime_type: Literal["image/png", "image/jpeg", "image/webp"] | None = None
+    audio_base64: str | None = Field(default=None, max_length=7_500_000)
+    audio_mime_type: Literal["audio/ogg", "audio/webm", "audio/mp3", "audio/wav", "audio/mpeg"] | None = None
 
     @model_validator(mode="after")
     def validate_payload_presence(self) -> IngestRequest:
-        if not self.message_text.strip() and not self.image_base64:
-            raise ValueError("Kamida bitta matn/ovoz xabari yoki daftar rasmi yuborilishi shart.")
+        if not self.message_text.strip() and not self.image_base64 and not self.audio_base64:
+            raise ValueError("Kamida bitta matn, ovozli xabar yoki daftar rasmi yuborilishi shart.")
         if self.image_base64 and not self.image_mime_type:
             self.image_mime_type = "image/jpeg"
+        if self.audio_base64 and not self.audio_mime_type:
+            self.audio_mime_type = "audio/ogg"
         return self
 
 
@@ -278,6 +282,33 @@ class SimulationResponse(BaseModel):
     latency_ms: float
     scenarios: list[ActionScenario]
     projected_cashflow: list[CashflowWeekBucket]
+
+
+class ApplyDecisionResponse(BaseModel):
+    """Response returned when director commits a What-If intervention to live SQLite state."""
+
+    applied: bool
+    simulation: SimulationResponse
+    dashboard: DashboardResponse
+
+
+class TelegramStatusResponse(BaseModel):
+    """Live Telegram bot bridge configuration status."""
+
+    configured: bool
+    mode: Literal["live-bot-ready", "simulator-only"]
+    webhook_path: str
+    poll_endpoint: str
+    hint_uz: str
+
+
+class TelegramSyncResponse(BaseModel):
+    """Result of processing real Telegram Bot update(s)."""
+
+    processed_count: int
+    reports_ingested: list[int]
+    reply_sent_count: int
+    status_note_uz: str
 
 
 class TextileArtifactResponse(BaseModel):

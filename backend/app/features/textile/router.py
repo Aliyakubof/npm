@@ -1,18 +1,24 @@
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from app.features.textile.schemas import (
+    ApplyDecisionResponse,
     DashboardResponse,
     DemoPreset,
     IngestRequest,
     IngestResponse,
     SimulationRequest,
     SimulationResponse,
+    TelegramStatusResponse,
+    TelegramSyncResponse,
     TextileArtifactResponse,
 )
 from app.features.textile.service import (
+    apply_what_if_decision,
     export_pdf_report,
     export_pitch_deck,
     get_dashboard,
@@ -21,6 +27,11 @@ from app.features.textile.service import (
     reset_textile_demo,
     resolve_textile_artifact,
     simulate_what_if,
+)
+from app.features.textile.telegram_bridge import (
+    get_telegram_status,
+    poll_telegram_once,
+    process_telegram_update,
 )
 
 router = APIRouter(prefix="/api/textile", tags=["textile-copilot"])
@@ -54,6 +65,39 @@ async def api_textile_simulate(payload: SimulationRequest) -> SimulationResponse
         return simulate_what_if(payload)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/apply", response_model=ApplyDecisionResponse)
+async def api_textile_apply(payload: SimulationRequest) -> ApplyDecisionResponse:
+    """Apply approved What-If decision to live SQLite state and refresh dashboard."""
+    try:
+        return apply_what_if_decision(payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/telegram/status", response_model=TelegramStatusResponse)
+async def api_telegram_status() -> TelegramStatusResponse:
+    """Check whether a live Telegram Bot token is configured."""
+    return get_telegram_status()
+
+
+@router.post("/telegram/webhook", response_model=TelegramSyncResponse)
+async def api_telegram_webhook(update: dict[str, Any]) -> TelegramSyncResponse:
+    """Receive standard Telegram Bot API Update JSON and auto-reply with brigadir piece-rate."""
+    rep_id, replied = process_telegram_update(update)
+    return TelegramSyncResponse(
+        processed_count=1 if rep_id is not None else 0,
+        reports_ingested=[rep_id] if rep_id is not None else [],
+        reply_sent_count=1 if replied else 0,
+        status_note_uz="Telegram xabari muvaffaqiyatli tahlil qilindi." if rep_id else "Qayta ishlanadigan xabar topilmadi.",
+    )
+
+
+@router.post("/telegram/poll-once", response_model=TelegramSyncResponse)
+async def api_telegram_poll_once() -> TelegramSyncResponse:
+    """Pull latest pending Telegram Bot updates via getUpdates (no public HTTPS needed)."""
+    return poll_telegram_once()
 
 
 @router.post("/reset", response_model=DashboardResponse)

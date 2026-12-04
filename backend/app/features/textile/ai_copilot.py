@@ -60,18 +60,21 @@ def _create_genai_client() -> genai.Client:
     )
 
 
-def _decode_optional_image(req: IngestRequest) -> tuple[bytes | None, str]:
-    if not req.image_base64:
+def _decode_optional_media(
+    b64_value: str | None,
+    label: str,
+) -> tuple[bytes | None, str]:
+    if not b64_value:
         return None, ""
-    raw_b64 = req.image_base64.strip()
+    raw_b64 = b64_value.strip()
     if "," in raw_b64 and raw_b64.startswith("data:"):
         raw_b64 = raw_b64.split(",", 1)[1]
     try:
         raw_bytes = base64.b64decode(raw_b64, validate=True)
     except Exception as exc:
-        raise ValueError("Daftar rasmi base64 formati noto'g'ri.") from exc
+        raise ValueError(f"{label} base64 formati noto'g'ri.") from exc
     if len(raw_bytes) == 0 or len(raw_bytes) > MAX_IMAGE_BYTES:
-        raise ValueError("Rasm hajmi 5 MB dan oshmasligi va bo'sh bo'lmasligi kerak.")
+        raise ValueError(f"{label} hajmi 5 MB dan oshmasligi va bo'sh bo'lmasligi kerak.")
     return raw_bytes, hashlib.sha256(raw_bytes).hexdigest()[:12]
 
 
@@ -151,8 +154,8 @@ def _deterministic_parse_report(
         (r"(\d{1,2})\s*(?:ta\s+|nafar\s+)?raspashivk[a-z']*\s*(?:kelmadi|yo'q|chiqmadi|yetish)",),
     )
 
-    # Sensible defaults when a pure ledger photo is sent offline without text
-    if req.image_base64 and sewn_delta == 0 and qc_delta == 0:
+    # Sensible defaults when a pure ledger photo or voice clip is sent offline without text
+    if (req.image_base64 or req.audio_base64) and sewn_delta == 0 and qc_delta == 0:
         sewn_delta = 380
         qc_delta = 310
         defect_delta = 12
@@ -177,6 +180,8 @@ def _deterministic_parse_report(
     detected_jargon = [kw for kw in JARGON_KEYWORDS if kw in lower]
     if req.image_base64 and "daftar_ocr" not in detected_jargon:
         detected_jargon.append("daftar_ocr")
+    if req.audio_base64 and "ovozli_xabar" not in detected_jargon:
+        detected_jargon.append("ovozli_xabar")
 
     piece_rate = int(order_row.get("piece_rate_uzs", 5_500))
     piece_earned = max(qc_delta, sewn_delta) * piece_rate
@@ -214,18 +219,19 @@ def _deterministic_parse_report(
 def _call_gemini_parse(
     req: IngestRequest,
     image_bytes: bytes | None,
+    audio_bytes: bytes | None,
     orders_catalog_text: str,
 ) -> dict[str, Any]:
     settings = get_settings()
     client = _create_genai_client()
     prompt = (
         "Siz O'zbekiston (Namangan) tekstil fabrikasi uchun AI Operatsion Kopilot parserisiz. "
-        "Brigadirning shovqinli ovoz transkripti, qisqa Telegram matni yoki qo'lyozma smena daftari rasmidan "
+        "Brigadirning shovqinli ovozli xabari, qisqa Telegram matni yoki qo'lyozma smena daftari rasmidan "
         "qat'iy JSON ajratib oling.\n"
         "Jargon lug'ati: patok/liniya = tikuv liniyasi, kroy = bichish, peredelka = qayta tikish/brak, "
         "zamok/ribana = furnitura/xomashyo to'sig'i, sdelniy = ishbay haq.\n"
         f"Mavjud buyurtmalar ro'yxati:\n{orders_catalog_text}\n\n"
-        f"Yuboruvchi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Faqat daftar rasmi]'}\n"
+        f"Yuboruvchi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Ovoz yoki daftar rasmi]'}\n"
         "Eslatma: summary_uz ni o'zbek tilida 1-2 lo'nda gap bilan yozing. "
         "Agar tikish soni OTK+brak dan katta bo'lsa, albatta sonlarni aniq saqlang (tuzatmang)."
     )
@@ -234,6 +240,8 @@ def _call_gemini_parse(
         contents: list[Any] = [prompt]
         if image_bytes and req.image_mime_type:
             contents.append(types.Part.from_bytes(data=image_bytes, mime_type=req.image_mime_type))
+        if audio_bytes and req.audio_mime_type:
+            contents.append(types.Part.from_bytes(data=audio_bytes, mime_type=req.audio_mime_type))
         response = client.models.generate_content(
             model=_textile_model(),
             contents=contents,
@@ -246,15 +254,19 @@ def _call_gemini_parse(
             raise ValueError("Gemini Vertex Express returned empty parsed JSON")
         return ParsedBrigadirReport.model_validate_json(response.text).model_dump()
 
-    input_payload: Any = prompt
+    input_blocks: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
     if image_bytes and req.image_mime_type and req.image_base64:
         clean_b64 = (
             req.image_base64.split(",", 1)[1] if "," in req.image_base64 else req.image_base64
         )
-        input_payload = [
-            {"type": "text", "text": prompt},
-            {"type": "image", "data": clean_b64, "mime_type": req.image_mime_type},
-        ]
+        input_blocks.append({"type": "image", "data": clean_b64, "mime_type": req.image_mime_type})
+    if audio_bytes and req.audio_mime_type and req.audio_base64:
+        clean_ab64 = (
+            req.audio_base64.split(",", 1)[1] if "," in req.audio_base64 else req.audio_base64
+        )
+        input_blocks.append({"type": "audio", "data": clean_ab64, "mime_type": req.audio_mime_type})
+
+    input_payload: Any = prompt if len(input_blocks) == 1 else input_blocks
     interaction = client.interactions.create(
         model=_textile_model(),
         input=input_payload,
@@ -273,7 +285,8 @@ def parse_brigadir_report(
     orders_by_id: dict[str, dict[str, Any]],
 ) -> tuple[ParsedBrigadirReport, SourceMode, float]:
     """Parse brigadir text/voice/photo via Gemini with SHA-256 cache & deterministic fallback."""
-    image_bytes, img_hash = _decode_optional_image(req)
+    image_bytes, img_hash = _decode_optional_media(req.image_base64, "Daftar rasmi")
+    audio_bytes, aud_hash = _decode_optional_media(req.audio_base64, "Ovozli xabar")
     catalog_lines = [
         f"- {o['order_id']} ({o['line_id']}): {o['product_name']}, piece_rate={o['piece_rate_uzs']} UZS"
         for o in orders_by_id.values()
@@ -282,13 +295,13 @@ def parse_brigadir_report(
 
     settings = get_settings()
     engine = DeterministicResilienceEngine()
-    cache_payload = f"{req.channel}:{req.sender_name}:{req.message_text.strip()}:{img_hash}"
+    cache_payload = f"{req.channel}:{req.sender_name}:{req.message_text.strip()}:{img_hash}:{aud_hash}"
 
     raw_dict, source_mode, elapsed_ms = engine.execute_with_fallback(
         namespace="textile-ingest",
         payload=cache_payload,
         live_fn=(
-            (lambda: _call_gemini_parse(req, image_bytes, catalog_text))
+            (lambda: _call_gemini_parse(req, image_bytes, audio_bytes, catalog_text))
             if settings.gemini_api_key
             else None
         ),
