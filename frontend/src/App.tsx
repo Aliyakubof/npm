@@ -4,16 +4,19 @@ import {
   CheckCircle2,
   FileText,
   Loader2,
+  LogOut,
   Presentation,
   RefreshCw,
-  RotateCcw,
   Send,
 } from "lucide-react";
+import { useLanguage } from "./context/LanguageContext";
+import { fetchAuthMe, logoutManager } from "./features/auth/api";
+import { LoginView } from "./features/auth/components/LoginView";
+import type { AuthStatus, AuthViewState } from "./features/auth/types";
 import {
   downloadArtifact,
   fetchDashboard,
   fetchTelegramStatus,
-  resetDemoState,
   submitBrigadirReport,
   triggerTelegramSync,
 } from "./features/textile/api";
@@ -26,8 +29,15 @@ import type {
   TelegramStatus,
   ToastNotice,
 } from "./features/textile/types";
+import type { Lang } from "./i18n/translations";
 
 type SimpleTab = "control" | "floor";
+
+const LANG_OPTIONS: ReadonlyArray<{ code: Lang; label: string }> = [
+  { code: "uz", label: "UZ" },
+  { code: "ru", label: "RU" },
+  { code: "en", label: "EN" },
+];
 
 function readInitialUrlState(): { tab: SimpleTab; orderId: string } {
   const params = new URLSearchParams(window.location.search);
@@ -40,7 +50,9 @@ function readInitialUrlState(): { tab: SimpleTab; orderId: string } {
 }
 
 export function App(): React.JSX.Element {
+  const { lang, setLang, t, tr } = useLanguage();
   const initialUrl = readInitialUrlState();
+  const [authState, setAuthState] = useState<AuthViewState>({ kind: "loading" });
   const [tab, setTab] = useState<SimpleTab>(initialUrl.tab);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(initialUrl.orderId);
   const [viewState, setViewState] = useState<DashboardViewState>({ kind: "loading" });
@@ -54,13 +66,15 @@ export function App(): React.JSX.Element {
     hintUz: "",
   });
   const [toast, setToast] = useState<ToastNotice | null>(null);
-  const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [exportingKind, setExportingKind] = useState<"pitch-deck" | "report-pdf" | null>(null);
   const [syncingTelegram, setSyncingTelegram] = useState<boolean>(false);
 
   const lastReportIdRef = useRef<number>(0);
-  const confirmResetTimerRef = useRef<number | null>(null);
   const urlOrderRef = useRef<string>(initialUrl.orderId);
+  const tRef = useRef(t);
+  tRef.current = t;
+  const trRef = useRef(tr);
+  trRef.current = tr;
 
   function pushToast(tone: ToastNotice["tone"], text: string): void {
     const id = Date.now();
@@ -84,19 +98,50 @@ export function App(): React.JSX.Element {
     } catch (err) {
       setViewState({
         kind: "error",
-        message: err instanceof Error ? err.message : "Serverga ulanib bo'lmadi",
+        message: err instanceof Error ? err.message : tRef.current.connectError,
       });
     }
   }
 
   useEffect(() => {
-    void initLoad();
+    let active = true;
+    void fetchAuthMe()
+      .then((status) => {
+        if (!active) {
+          return;
+        }
+        if (status.authenticated && status.user) {
+          setAuthState({ kind: "authenticated", status, user: status.user });
+        } else {
+          setAuthState({ kind: "unauthenticated", status });
+        }
+      })
+      .catch(() => {
+        if (!active) {
+          return;
+        }
+        setAuthState({
+          kind: "unauthenticated",
+          status: {
+            authenticated: false,
+            authConfigured: false,
+            user: null,
+            botUsername: null,
+            botLink: null,
+            publicUrl: null,
+          },
+        });
+      });
     return () => {
-      if (confirmResetTimerRef.current !== null) {
-        window.clearTimeout(confirmResetTimerRef.current);
-      }
+      active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (authState.kind === "authenticated") {
+      void initLoad();
+    }
+  }, [authState.kind]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -107,7 +152,7 @@ export function App(): React.JSX.Element {
   }, [tab, selectedOrderId]);
 
   useEffect(() => {
-    if (viewState.kind !== "ready") {
+    if (authState.kind !== "authenticated" || viewState.kind !== "ready") {
       return;
     }
     const timer = window.setInterval(() => {
@@ -116,7 +161,7 @@ export function App(): React.JSX.Element {
           const newestId = fresh.recentReports[0]?.id ?? 0;
           if (newestId > lastReportIdRef.current) {
             lastReportIdRef.current = newestId;
-            pushToast("info", "Telegramdan yangi xabar keldi");
+            pushToast("info", tRef.current.toasts.telegramNew);
           }
           setTelegram(freshTg);
           setViewState((curr) =>
@@ -128,7 +173,7 @@ export function App(): React.JSX.Element {
         });
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [viewState.kind]);
+  }, [authState.kind, viewState.kind]);
 
   async function handleIngest(input: IngestInputPayload): Promise<boolean> {
     if (viewState.kind !== "ready") {
@@ -144,13 +189,13 @@ export function App(): React.JSX.Element {
       pushToast(
         res.alertCount > 0 ? "warning" : "success",
         res.alertCount > 0
-          ? `${res.parsed.lineId}: hisobda farq aniqlandi`
-          : "Hisobot bazaga yozildi"
+          ? t.toasts.discrepancyFound(tr(res.parsed.lineId))
+          : t.toasts.reportSaved
       );
       return true;
     } catch (err) {
       setViewState({ kind: "ready", data: prev });
-      pushToast("warning", err instanceof Error ? err.message : "Xabar yuborilmadi");
+      pushToast("warning", err instanceof Error ? err.message : t.toasts.reportFailed);
       return false;
     }
   }
@@ -165,10 +210,10 @@ export function App(): React.JSX.Element {
       setViewState({ kind: "ready", data: fresh });
       pushToast(
         syncRes.reportsIngested.length > 0 ? "success" : "info",
-        syncRes.statusNoteUz
+        trRef.current(syncRes.statusNoteUz)
       );
     } catch (err) {
-      pushToast("warning", err instanceof Error ? err.message : "Bot tekshiruvida xatolik");
+      pushToast("warning", err instanceof Error ? err.message : t.toasts.botCheckError);
     } finally {
       setSyncingTelegram(false);
     }
@@ -177,46 +222,7 @@ export function App(): React.JSX.Element {
   function handleDecisionApplied(fresh: DashboardData, orderId: string): void {
     setViewState({ kind: "ready", data: fresh });
     setSelectedOrderId(orderId);
-    pushToast("success", "Qaror qo'llandi, buyurtma yangilandi");
-  }
-
-  async function handleResetClick(): Promise<void> {
-    if (viewState.kind === "loading" || viewState.kind === "error") {
-      void initLoad();
-      return;
-    }
-    if (!confirmReset) {
-      setConfirmReset(true);
-      if (confirmResetTimerRef.current !== null) {
-        window.clearTimeout(confirmResetTimerRef.current);
-      }
-      confirmResetTimerRef.current = window.setTimeout(() => {
-        setConfirmReset(false);
-        confirmResetTimerRef.current = null;
-      }, 4000);
-      return;
-    }
-
-    if (confirmResetTimerRef.current !== null) {
-      window.clearTimeout(confirmResetTimerRef.current);
-      confirmResetTimerRef.current = null;
-    }
-    setConfirmReset(false);
-
-    const prev = viewState.data;
-    setViewState({ kind: "busy", data: prev });
-    try {
-      const fresh = await resetDemoState();
-      lastReportIdRef.current = 0;
-      setViewState({ kind: "ready", data: fresh });
-      if (fresh.orders[0]) {
-        setSelectedOrderId(fresh.orders[0].id);
-      }
-      pushToast("info", "Boshlang'ich holatga qaytarildi");
-    } catch (err) {
-      setViewState({ kind: "ready", data: prev });
-      pushToast("warning", err instanceof Error ? err.message : "Qaytarib bo'lmadi");
-    }
+    pushToast("success", t.toasts.decisionApplied);
   }
 
   async function handleExport(kind: "pitch-deck" | "report-pdf"): Promise<void> {
@@ -228,13 +234,41 @@ export function App(): React.JSX.Element {
       await downloadArtifact(kind);
       pushToast(
         "success",
-        kind === "report-pdf" ? "PDF hisobot yuklab olindi" : "Taqdimot yuklab olindi"
+        kind === "report-pdf" ? t.toasts.pdfDownloaded : t.toasts.pptxDownloaded
       );
     } catch (err) {
-      pushToast("warning", err instanceof Error ? err.message : "Fayl yuklanmadi");
+      pushToast("warning", err instanceof Error ? err.message : t.toasts.exportFailed);
     } finally {
       setExportingKind(null);
     }
+  }
+
+  function handleAuthenticated(next: AuthStatus): void {
+    if (next.authenticated && next.user) {
+      setAuthState({ kind: "authenticated", status: next, user: next.user });
+    }
+  }
+
+  async function handleLogout(): Promise<void> {
+    try {
+      const next = await logoutManager();
+      setAuthState({ kind: "unauthenticated", status: next });
+      setViewState({ kind: "loading" });
+    } catch (err) {
+      pushToast("warning", err instanceof Error ? err.message : t.auth.logoutBtn);
+    }
+  }
+
+  if (authState.kind === "loading") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-osmon">
+        <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-[#10B981]" />
+      </div>
+    );
+  }
+
+  if (authState.kind === "unauthenticated") {
+    return <LoginView status={authState.status} onAuthenticated={handleAuthenticated} />;
   }
 
   const busy = viewState.kind === "busy" || viewState.kind === "loading";
@@ -245,104 +279,120 @@ export function App(): React.JSX.Element {
     <div className="min-h-screen flex flex-col">
       <a
         href="#asosiy-qism"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-brend focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[#10B981] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
       >
-        Asosiy qismga o'tish
+        {t.skipToMain}
       </a>
 
       {/* Clean Architectural Product Header */}
-      <header className="sticky top-0 z-30 bg-mato border-b border-ip">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-x-4">
-          <div className="flex items-center gap-2.5 min-w-0 py-3 order-1">
+      <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E2E8F0]">
+        <div className="w-full max-w-7xl mx-auto px-6 h-full flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
             <span
               aria-hidden="true"
-              className="h-7 w-7 rounded-md bg-brend text-white flex items-center justify-center shrink-0"
+              className="bg-[#10B981] text-white rounded-lg w-9 h-9 flex items-center justify-center font-bold text-base shrink-0"
             >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M2.5 5h11v1.8H9.1V13H6.9V6.8H2.5V5z"
-                  fill="currentColor"
-                />
-              </svg>
+              T
             </span>
             <div className="min-w-0">
-              <h1
-                translate="no"
-                className="text-[15px] font-bold tracking-tight text-siyoh leading-none truncate"
-              >
-                Tekstil Yordamchi
+              <h1 className="text-[15px] font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
+                {t.appName}
               </h1>
-              <div className="text-[11px] text-kulrang mt-0.5 truncate hidden sm:block">
-                {activeData?.factoryName ?? "Namangan tikuv fabrikasi"}
+              <div className="text-xs text-[#64748B] leading-tight truncate hidden sm:block">
+                {activeData ? tr(activeData.factoryName) : t.defaultFactory}
               </div>
             </div>
           </div>
 
-          {/* Crisp Underline Navigation Tabs */}
+          {/* Crisp Segmented Navigation Tabs */}
           <nav
-            aria-label="Asosiy bo'limlar"
-            className="order-3 w-full grid grid-cols-2 sm:order-2 sm:w-auto sm:flex items-center gap-1 sm:gap-5 border-t sm:border-t-0 border-ip"
+            aria-label="Navigation"
+            className="bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] flex items-center gap-1 shrink-0"
           >
             <button
               type="button"
               aria-current={tab === "control" ? "page" : undefined}
               onClick={() => setTab("control")}
-              className={`min-h-[44px] sm:h-[58px] px-2 text-xs sm:text-[13.5px] font-semibold border-b-2 transition-colors duration-150 cursor-pointer ${
+              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                 tab === "control"
-                  ? "border-brend text-brend"
-                  : "border-transparent text-kulrang hover:text-siyoh"
+                  ? "bg-[#10B981] text-white shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A]"
               }`}
             >
-              Boshqaruv
+              {t.tabs.control}
             </button>
             <button
               type="button"
               aria-current={tab === "floor" ? "page" : undefined}
               onClick={() => setTab("floor")}
-              className={`min-h-[44px] sm:h-[58px] px-2 text-xs sm:text-[13.5px] font-semibold border-b-2 transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                 tab === "floor"
-                  ? "border-brend text-brend"
-                  : "border-transparent text-kulrang hover:text-siyoh"
+                  ? "bg-[#10B981] text-white shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A]"
               }`}
             >
-              <span>Seh xabari</span>
-              {activeData && activeData.recentReports.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded bg-brend-och text-brend text-[11px] font-bold tabular-nums">
-                  {activeData.recentReports.length}
-                </span>
-              )}
+              <span>{t.tabs.floor}</span>
+              <span
+                className={`min-w-[20px] text-center px-1.5 py-0.5 rounded text-[11px] font-medium tabular-nums ${
+                  tab === "floor"
+                    ? "bg-white/20 text-white"
+                    : "bg-[#E2E8F0] text-[#475569]"
+                }`}
+              >
+                {activeData ? activeData.recentReports.length : 0}
+              </span>
             </button>
           </nav>
 
-          {/* Compact Utilities */}
-          <div className="order-2 sm:order-3 flex items-center justify-end gap-2 shrink-0 py-2">
+          {/* Compact Utilities + Language Switcher */}
+          <div className="flex items-center justify-end gap-2 shrink-0">
             {telegram.botLink && (
               <a
                 href={telegram.botLink}
                 target="_blank"
                 rel="noreferrer"
-                className="min-h-[38px] hidden min-[460px]:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-ip hover:bg-osmon text-siyoh text-xs font-medium transition-colors duration-150"
+                className="hidden lg:inline-flex items-center gap-1.5 border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors duration-150"
               >
-                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-joyida" />
-                <Send aria-hidden="true" className="h-3.5 w-3.5 text-brend" />
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#10B981]" />
+                <Send aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
                 <span translate="no">@{telegram.botUsername}</span>
               </a>
             )}
+
+            <div
+              role="group"
+              aria-label="Language"
+              className="bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] flex items-center gap-0.5 shrink-0"
+            >
+              {LANG_OPTIONS.map((opt) => {
+                const isActive = lang === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setLang(opt.code)}
+                    className={`font-medium text-xs px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors duration-150 ${
+                      isActive
+                        ? "bg-[#10B981] text-white shadow-xs"
+                        : "text-[#64748B] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               type="button"
-              onClick={() => void handleResetClick()}
-              disabled={busy}
-              className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-md border text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-50 ${
-                confirmReset
-                  ? "bg-diqqat-och border-diqqat-chegara text-diqqat"
-                  : "bg-mato hover:bg-osmon border-ip text-siyoh"
-              }`}
+              onClick={() => void handleLogout()}
+              title={t.auth.logoutBtn}
+              aria-label={t.auth.logoutBtn}
+              className="border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150"
             >
-              <RotateCcw
-                aria-hidden="true"
-                className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`}
-              />
-              <span>{confirmReset ? "Tasdiqlaysizmi?" : "Boshidan"}</span>
+              <LogOut aria-hidden="true" className="h-3.5 w-3.5 text-[#64748B]" />
+              <span className="hidden sm:inline">{t.auth.logoutBtn}</span>
             </button>
           </div>
         </div>
@@ -352,17 +402,17 @@ export function App(): React.JSX.Element {
       <main
         id="asosiy-qism"
         tabIndex={-1}
-        className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 scroll-mt-20 outline-none"
+        className="flex-1 w-full max-w-7xl mx-auto px-6 py-6 scroll-mt-20 outline-none"
       >
         {viewState.kind === "loading" && (
-          <div className="sheet rounded-lg py-24 flex items-center justify-center gap-3 text-sm font-medium text-kulrang">
-            <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-brend" />
-            <span>Yuklanmoqda…</span>
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs py-24 flex items-center justify-center gap-3 text-sm font-medium text-[#64748B]">
+            <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-[#10B981]" />
+            <span>{t.loading}</span>
           </div>
         )}
 
         {viewState.kind === "error" && (
-          <div className="sheet rounded-lg py-16 flex flex-col items-center justify-center gap-3 text-center px-6">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs py-16 flex flex-col items-center justify-center gap-3 text-center px-6">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-xavf">
               <AlertCircle aria-hidden="true" className="h-4 w-4" />
               <span>{viewState.message}</span>
@@ -370,10 +420,10 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               onClick={() => void initLoad()}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-brend hover:bg-brend-chuqur text-white text-xs font-semibold cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-medium shadow-xs cursor-pointer"
             >
               <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Qayta urinish</span>
+              <span>{t.retry}</span>
             </button>
           </div>
         )}
@@ -406,37 +456,37 @@ export function App(): React.JSX.Element {
       </main>
 
       {/* Clean Footer */}
-      <footer className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-ip flex flex-wrap items-center justify-between gap-3 text-xs text-kulrang">
-        <span>Tekstil Yordamchi (Internetsiz ham ishlaydi)</span>
+      <footer className="w-full max-w-7xl mx-auto px-6 py-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 text-xs text-kulrang">
+        <span>{t.footer.offlineBadge}</span>
 
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             disabled={exportingKind !== null}
             onClick={() => void handleExport("report-pdf")}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-mato hover:bg-osmon border border-ip text-siyoh font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
             {exportingKind === "report-pdf" ? (
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-brend" />
+              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-[#10B981]" />
             ) : (
-              <FileText aria-hidden="true" className="h-3.5 w-3.5 text-brend" />
+              <FileText aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
             )}
-            <span>{exportingKind === "report-pdf" ? "Tayyorlanmoqda…" : "PDF hisobot"}</span>
+            <span>{exportingKind === "report-pdf" ? t.footer.preparing : t.footer.pdfBtn}</span>
           </button>
 
           <button
             type="button"
             disabled={exportingKind !== null}
             onClick={() => void handleExport("pitch-deck")}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-mato hover:bg-osmon border border-ip text-siyoh font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
             {exportingKind === "pitch-deck" ? (
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-brend" />
+              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-[#10B981]" />
             ) : (
-              <Presentation aria-hidden="true" className="h-3.5 w-3.5 text-brend" />
+              <Presentation aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
             )}
             <span>
-              {exportingKind === "pitch-deck" ? "Tayyorlanmoqda…" : "Taqdimot (PPTX)"}
+              {exportingKind === "pitch-deck" ? t.footer.preparing : t.footer.pptxBtn}
             </span>
           </button>
         </div>

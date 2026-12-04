@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useLanguage } from "../../../../context/LanguageContext";
 import { fmtNum } from "../../i18n";
 import { buildSeam } from "../../seam";
 import type { TextileOrder } from "../../types";
@@ -12,52 +13,42 @@ interface SeamTrackProps {
 export function SeamTrack({
   order,
   variant,
-  active = false,
 }: SeamTrackProps): React.JSX.Element {
-  const [shown, setShown] = useState<number>(0);
-
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => setShown(1));
-    return () => window.cancelAnimationFrame(id);
-  }, []);
-
+  const { t } = useLanguage();
   const model = buildSeam(order);
-  const fillToneClass =
-    order.status === "GREEN"
-      ? "seam-fill-green"
-      : order.status === "RED"
-        ? "seam-fill-red"
-        : order.status === "YELLOW"
-          ? "seam-fill-amber"
-          : "";
+
+  const stageLabelById: Record<string, string> = {
+    cut: t.seam.cut,
+    sew: t.seam.sew,
+    qc: t.seam.qc,
+    pack: t.seam.pack,
+  };
 
   const stageSummary = model.stages
-    .map((stage) => `${stage.labelUz} ${Math.round(stage.ratio * 100)}%`)
+    .map((stage) => `${stageLabelById[stage.id] ?? stage.labelUz} ${Math.round(stage.ratio * 100)}%`)
     .join(", ");
   const ariaLabel =
     model.lostQty > 0
-      ? `${stageSummary}. ${fmtNum(model.lostQty)} ta kiyim hisobda yo'q`
+      ? `${stageSummary}. ${t.seam.missingAria(fmtNum(model.lostQty))}`
       : stageSummary;
 
+  const barColor =
+    order.status === "RED"
+      ? "bg-[#EF4444]"
+      : order.status === "YELLOW"
+        ? "bg-[#F59E0B]"
+        : "bg-[#10B981]";
+
   if (variant === "compact") {
-    const fillPct = Math.round(model.overallRatio * shown * 100);
+    const fillPct = Math.round(model.overallRatio * 100);
     return (
-      <div role="img" aria-label={ariaLabel} className="relative w-full py-1">
-        <div className="seam-rail relative overflow-hidden">
+      <div role="img" aria-label={ariaLabel} className="w-full py-1">
+        <div className="h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
           <div
-            className={`seam-fill ${fillToneClass}`}
-            style={{ clipPath: `inset(0 ${100 - fillPct}% 0 0)` }}
+            className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+            style={{ width: `${fillPct}%` }}
           />
         </div>
-        {model.breakAt !== null && (
-          <span
-            aria-hidden="true"
-            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-xavf ring-2 ${
-              active ? "ring-brend-och" : "ring-mato"
-            }`}
-            style={{ left: "62%" }}
-          />
-        )}
       </div>
     );
   }
@@ -66,35 +57,38 @@ export function SeamTrack({
     <div
       role="img"
       aria-label={ariaLabel}
-      className="grid grid-cols-2 sm:grid-cols-4 border border-ip rounded-lg overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-ip bg-mato"
+      className="grid grid-cols-2 sm:grid-cols-4 border border-[#E2E8F0] rounded-lg overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] bg-white"
     >
       {model.stages.map((stage) => {
         const isBreak = model.breakAt === stage.id;
-        const fillPct = Math.round(stage.ratio * shown * 100);
+        const fillPct = Math.round(stage.ratio * 100);
+        const label = stageLabelById[stage.id] ?? stage.labelUz;
 
         return (
           <div
             key={stage.id}
-            className={`p-3 min-w-0 ${isBreak ? "bg-xavf-och/50" : "bg-mato"}`}
+            className={`p-3 min-w-0 ${isBreak ? "bg-[#FEF2F2]/60" : "bg-white"}`}
           >
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-siyoh truncate">{stage.labelUz}</span>
-              <span className="text-kulrang tabular-nums shrink-0">
-                {Math.round(stage.ratio * 100)}%
+              <span className="font-semibold text-[#0F172A] truncate">{label}</span>
+              <span className="text-[#475569] tabular-nums shrink-0">
+                {fillPct}%
               </span>
             </div>
 
-            <div className="mt-2 seam-rail relative overflow-hidden">
+            <div className="mt-2 h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
               <div
-                className={`seam-fill ${isBreak ? "seam-fill-red" : fillToneClass}`}
-                style={{ clipPath: `inset(0 ${100 - fillPct}% 0 0)` }}
+                className={`h-full rounded-full transition-all duration-300 ${isBreak ? "bg-[#EF4444]" : barColor}`}
+                style={{ width: `${fillPct}%` }}
               />
             </div>
 
             <div className="mt-2 flex items-center justify-between gap-1 text-xs tabular-nums">
-              <span className="font-medium text-siyoh">{fmtNum(stage.qty)} ta</span>
+              <span className="font-medium text-[#0F172A]">
+                {fmtNum(stage.qty)} {t.seam.unit}
+              </span>
               {isBreak && model.lostQty > 0 && (
-                <span className="font-bold text-xavf">-{fmtNum(model.lostQty)}</span>
+                <span className="font-bold text-[#DC2626]">-{fmtNum(model.lostQty)}</span>
               )}
             </div>
           </div>

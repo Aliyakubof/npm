@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_DIR.parent
@@ -28,6 +28,9 @@ class Settings:
     gemini_model: str = "gemini-4-hydrogen"
     demo_fallback: bool = True
     ai_timeout_seconds: float = 6.0
+    admin_username: str = ""
+    admin_password: str = ""
+    admin_display_name: str = "Rahbar"
 
 
 def get_settings() -> Settings:
@@ -46,6 +49,23 @@ def get_settings() -> Settings:
     vertex_env = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").strip().lower()
     use_vertexai = vertex_env in {"1", "true", "yes"}
 
+    admin_username = os.getenv("ADMIN_USERNAME", "").strip()
+    admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
+    admin_display_name = os.getenv("ADMIN_DISPLAY_NAME", "Rahbar").strip() or "Rahbar"
+
+    if "PYTEST_CURRENT_TEST" not in os.environ:
+        dotenv_map: dict[str, str] = {}
+        for env_file in (REPO_ROOT / ".env", BACKEND_DIR / ".env"):
+            if env_file.is_file():
+                for key, val in dotenv_values(env_file).items():
+                    if val is not None:
+                        dotenv_map[key] = val
+        admin_username = dotenv_map.get("ADMIN_USERNAME", admin_username).strip()
+        admin_password = dotenv_map.get("ADMIN_PASSWORD", admin_password).strip()
+        admin_display_name = (
+            dotenv_map.get("ADMIN_DISPLAY_NAME", admin_display_name).strip() or "Rahbar"
+        )
+
     return Settings(
         db_path=db_path,
         cache_path=cache_path,
@@ -55,4 +75,7 @@ def get_settings() -> Settings:
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen",
         demo_fallback=os.getenv("DEMO_FALLBACK", "1") == "1",
         ai_timeout_seconds=float(os.getenv("AI_TIMEOUT_SECONDS", "6.0")),
+        admin_username=admin_username,
+        admin_password=admin_password,
+        admin_display_name=admin_display_name,
     )

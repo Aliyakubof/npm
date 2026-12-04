@@ -18,6 +18,8 @@ from app.core.db import init_db
 from app.core.logging import get_logger, request_id_var
 from app.features.analyzer.router import router as analyzer_router
 from app.features.analyzer.service import list_evaluations, seed_demo_data
+from app.features.auth.repository import ensure_env_admin_user
+from app.features.auth.router import router as auth_router
 from app.features.textile.repository import seed_textile_data
 from app.features.textile.router import router as textile_router
 from app.features.textile.telegram_bridge import run_telegram_polling_loop
@@ -31,6 +33,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if not list_evaluations(limit=1):
         seed_demo_data(reset=False)
     seed_textile_data(reset=False)
+    ensure_env_admin_user()
 
     tg_task: asyncio.Task[None] | None = None
     should_poll = (
@@ -94,6 +97,7 @@ def create_app() -> FastAPI:
         finally:
             request_id_var.reset(token)
 
+    app.include_router(auth_router)
     app.include_router(analyzer_router)
     app.include_router(textile_router)
 
