@@ -52,7 +52,8 @@ def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
     daily_capacity_qty = max(25, round(daily_minutes / smv))
 
     remaining_qty = max(0, total_qty - qc_passed_qty)
-    blocker_days = 1.25 if ("zamok" in blocker_reason.lower() or "mato" in blocker_reason.lower()) else 0.0
+    material_words = ("zamok", "tugma", "birka", "mato", "raznoton", "krasilka")
+    blocker_days = 1.25 if any(w in blocker_reason.lower() for w in material_words) else 0.0
     projected_days_to_finish = round((remaining_qty / daily_capacity_qty) + blocker_days, 1)
     projected_delay_days = round(max(0.0, projected_days_to_finish - deadline_days), 1)
 
@@ -62,7 +63,7 @@ def compute_order_summary(raw: dict[str, Any]) -> OrderSummary:
 
     # Bottleneck stage identification
     bottleneck_stage: StageName = "Tikish"
-    if "zamok" in blocker_reason.lower() or "mato" in blocker_reason.lower():
+    if any(w in blocker_reason.lower() for w in material_words):
         bottleneck_stage = "Xomashyo"
     elif sewn_qty > cut_qty:
         bottleneck_stage = "Bichish"
@@ -170,7 +171,8 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
                 )
             )
 
-        if "zamok" in order.blocker_reason.lower() or "mato" in order.blocker_reason.lower():
+        material_words = ("zamok", "tugma", "birka", "mato", "raznoton", "krasilka")
+        if any(w in order.blocker_reason.lower() for w in material_words):
             alerts.append(
                 BalanceAlert(
                     order_id=order.order_id,

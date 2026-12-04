@@ -40,6 +40,10 @@ JARGON_KEYWORDS = (
     "dazmol",
     "qadoq",
     "sdelniy",
+    "krasilka",
+    "raznoton",
+    "tugma",
+    "birka",
 )
 
 
@@ -171,10 +175,12 @@ def _deterministic_parse_report(
         qc_delta = max(0, sewn_delta - defect_delta)
 
     blockers: list[str] = []
-    if "zamok" in lower:
-        blockers.append("Zamok tugab qolgan")
-    if "mato" in lower or "krasilka" in lower or "ribana" in lower:
-        blockers.append("Mato yetkazib kelish kechikyapti")
+    if "zamok" in lower or "tugma" in lower or "birka" in lower or "furnitura" in lower:
+        blockers.append("Zamok, tugma yoki birka tugab qolgan")
+    if "raznoton" in lower:
+        blockers.append("Mato rangi har xil chiqqan (raznoton) — bichish to'xtagan")
+    elif "mato" in lower or "krasilka" in lower or "ribana" in lower:
+        blockers.append("Bo'yoqxonadan (krasilka) mato kechikyapti")
     if "dazmol" in lower:
         blockers.append("Dazmol va qadoqlash stolida kiyim yig'ilib qolgan")
     if absent_overlock > 0:
