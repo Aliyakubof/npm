@@ -1,462 +1,610 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
   AlertTriangle,
-  ArrowUpRight,
-  CheckCircle2,
+  Check,
+  Loader2,
+  Lock,
   ShieldAlert,
+  Sparkles,
   Users,
   Wallet,
 } from "lucide-react";
-import { fmtNum, type MinimalDictionary } from "../../i18n";
-import type { DashboardData, LanguageCode } from "../../types";
+import { applyWhatIfDecision, runWhatIfSimulation } from "../../api";
+import { fmtNum } from "../../i18n";
+import type {
+  ActionScenario,
+  DashboardData,
+  SimulationRequestPayload,
+  SimulationResult,
+  ToastNotice,
+} from "../../types";
 import { AnimatedNumber } from "../shared/AnimatedNumber";
 import { SeamTrack } from "../shared/SeamTrack";
 import { StatusPill } from "../shared/StatusPill";
 
 interface HomeViewProps {
   data: DashboardData;
-  lang: LanguageCode;
-  dict: MinimalDictionary;
-  onOpenOrderSolutions: (orderId: string) => void;
+  selectedOrderId: string;
+  onSelectOrder: (orderId: string) => void;
+  onDecisionApplied: (fresh: DashboardData, orderId: string) => void;
   onOpenFloorTab: () => void;
+  onNotice?: (tone: ToastNotice["tone"], text: string) => void;
 }
 
-const HOME_COPY: Record<
-  LanguageCode,
-  {
-    boardTitle: string;
-    boardSub: string;
-    inspectBtn: string;
-    lostUnit: string;
-    gapSuffix: string;
-    presentShort: string;
-  }
-> = {
-  uz: {
-    boardTitle: "Barcha buyurtmalar jarayoni",
-    boardSub: "Istalgan buyurtmani bosing — 1 klikda kechikish va jarima yechimini ko'rasiz",
-    inspectBtn: "Yechimni ko'rish",
-    lostUnit: "yo'q",
-    gapSuffix: "ta farq",
-    presentShort: "ishda",
-  },
-  ru: {
-    boardTitle: "Ход всех заказов",
-    boardSub: "Нажмите на любой заказ, чтобы подобрать выгодное решение в 1 клик",
-    inspectBtn: "К решению",
-    lostUnit: "недостача",
-    gapSuffix: "шт расх.",
-    presentShort: "в смене",
-  },
-  en: {
-    boardTitle: "Active production orders",
-    boardSub: "Click any order to preview costed recovery actions in 1 click",
-    inspectBtn: "Solve",
-    lostUnit: "unaccounted",
-    gapSuffix: "pcs gap",
-    presentShort: "present",
-  },
-};
+const STATUS_UZ = {
+  RED: "Xavfli",
+  YELLOW: "Diqqat",
+  GREEN: "Joyida",
+} as const;
+
+function baseSimPayload(orderId: string): SimulationRequestPayload {
+  return {
+    order_id: orderId,
+    extra_overlock: 0,
+    extra_raspashivka: 0,
+    overtime_hours: 0,
+    subcontract_qty: 0,
+    resolve_blocker: false,
+  };
+}
 
 export function HomeView({
   data,
-  lang,
-  dict,
-  onOpenOrderSolutions,
+  selectedOrderId,
+  onSelectOrder,
+  onDecisionApplied,
   onOpenFloorTab,
+  onNotice,
 }: HomeViewProps): React.JSX.Element {
-  const [barsReady, setBarsReady] = useState<boolean>(false);
-  const copy = HOME_COPY[lang];
+  const [onlyRisky, setOnlyRisky] = useState<boolean>(false);
+  const [simLoading, setSimLoading] = useState<boolean>(false);
+  const [applying, setApplying] = useState<boolean>(false);
+  const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+  const [selectedPayload, setSelectedPayload] = useState<SimulationRequestPayload | null>(null);
+  const [simResult, setSimResult] = useState<SimulationResult | null>(null);
+  const [flashSuccess, setFlashSuccess] = useState<boolean>(false);
+
+  const panelRef = useRef<HTMLElement>(null);
+  const simSeqRef = useRef<number>(0);
+
+  const selectedOrder =
+    data.orders.find((o) => o.id === selectedOrderId) ?? data.orders[0];
+
+  const visibleOrders = onlyRisky
+    ? data.orders.filter((o) => o.status !== "GREEN")
+    : data.orders;
+
   const topAlert = data.balanceAlerts[0] ?? null;
 
   useEffect(() => {
-    const id = window.requestAnimationFrame(() => setBarsReady(true));
-    return () => window.cancelAnimationFrame(id);
-  }, []);
+    if (!selectedOrder) {
+      return;
+    }
+    const seq = ++simSeqRef.current;
+    let cancelled = false;
 
-  const maxCashVal = Math.max(
-    1,
-    ...data.cashflow30d.flatMap((w) => [w.projectedInflowUsd, w.outflowUsd])
-  );
+    if (selectedOrder.status === "GREEN") {
+      setActiveScenarioId(null);
+      setSelectedPayload(null);
+      setSimResult(null);
+      setSimLoading(false);
+      return;
+    }
 
-  const stageLabels: [string, string, string, string] = [
-    dict.orders.stageCut,
-    dict.orders.stageSew,
-    dict.orders.stageQc,
-    dict.orders.stagePack,
-  ];
+    const preloadedTop =
+      data.aiTopScenarios[0]?.recommendedParams.order_id === selectedOrder.id
+        ? data.aiTopScenarios[0]
+        : null;
+
+    setSimLoading(true);
+
+    async function loadTopOption(): Promise<void> {
+      try {
+        if (preloadedTop) {
+          setActiveScenarioId(preloadedTop.scenarioId);
+          setSelectedPayload(preloadedTop.recommendedParams);
+          const res = await runWhatIfSimulation(preloadedTop.recommendedParams);
+          if (!cancelled && simSeqRef.current === seq) {
+            setSimResult(res);
+          }
+          return;
+        }
+
+        const baseRes = await runWhatIfSimulation(baseSimPayload(selectedOrder.id));
+        if (cancelled || simSeqRef.current !== seq) {
+          return;
+        }
+        const top = baseRes.scenarios[0];
+        if (!top) {
+          setActiveScenarioId(null);
+          setSelectedPayload(null);
+          setSimResult(baseRes);
+          return;
+        }
+        setActiveScenarioId(top.scenarioId);
+        setSelectedPayload(top.recommendedParams);
+        const topRes = await runWhatIfSimulation(top.recommendedParams);
+        if (!cancelled && simSeqRef.current === seq) {
+          setSimResult(topRes);
+        }
+      } catch {
+        if (!cancelled && simSeqRef.current === seq) {
+          setSimResult(null);
+        }
+      } finally {
+        if (!cancelled && simSeqRef.current === seq) {
+          setSimLoading(false);
+        }
+      }
+    }
+
+    void loadTopOption();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    selectedOrder?.id,
+    selectedOrder?.status,
+    selectedOrder?.balanceDiscrepancyQty,
+    data.aiTopScenarios,
+  ]);
+
+  async function handlePickScenario(sc: ActionScenario): Promise<void> {
+    const seq = ++simSeqRef.current;
+    setActiveScenarioId(sc.scenarioId);
+    setSelectedPayload(sc.recommendedParams);
+    setSimLoading(true);
+    try {
+      const res = await runWhatIfSimulation(sc.recommendedParams);
+      if (simSeqRef.current === seq) {
+        setSimResult(res);
+      }
+    } catch (err) {
+      onNotice?.(
+        "warning",
+        err instanceof Error ? err.message : "Yechimni hisoblab bo'lmadi, qayta urining"
+      );
+    } finally {
+      if (simSeqRef.current === seq) {
+        setSimLoading(false);
+      }
+    }
+  }
+
+  async function handleApply(): Promise<void> {
+    if (!selectedOrder) {
+      return;
+    }
+    const payload =
+      selectedPayload ??
+      simResult?.scenarios[0]?.recommendedParams ??
+      baseSimPayload(selectedOrder.id);
+    setApplying(true);
+    try {
+      const res = await applyWhatIfDecision(payload);
+      setSimResult(res.simulation);
+      setFlashSuccess(true);
+      window.setTimeout(() => setFlashSuccess(false), 900);
+      onDecisionApplied(res.dashboard, selectedOrder.id);
+    } catch (err) {
+      onNotice?.(
+        "warning",
+        err instanceof Error ? err.message : "Qarorni saqlab bo'lmadi, qayta urining"
+      );
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  function handleFocusAlertOrder(orderId: string): void {
+    onSelectOrder(orderId);
+    window.requestAnimationFrame(() => {
+      panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
+  const scenarios =
+    simResult?.scenarios ??
+    (data.aiTopScenarios[0]?.recommendedParams.order_id === selectedOrder?.id
+      ? data.aiTopScenarios
+      : []);
 
   return (
     <div className="space-y-6">
-      {/* 1. Four Radiant Staggered KPI Cards */}
+      {/* 1. Only 3 Crystal-Clear Bright KPI Numbers */}
       <section
-        aria-label="Asosiy ko'rsatkichlar"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        aria-label="Asosiy raqamlar"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
       >
-        <article className="bright-card bright-card-hover rounded-2xl p-5 stagger-1 flex flex-col justify-between gap-3 border-t-4 border-t-xavf">
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-[13px] font-semibold text-kulrang">
-              {dict.overview.metricRisk}
-            </span>
-            <span
-              aria-hidden="true"
-              className="h-9 w-9 rounded-xl bg-xavf-och text-xavf border border-xavf-chegara flex items-center justify-center shrink-0"
-            >
-              <ShieldAlert className="h-4 w-4" />
-            </span>
-          </div>
+        <article className="bright-card bright-card-hover rounded-2xl p-5 sm:p-6 stagger-1 border-t-4 border-t-xavf flex items-start justify-between gap-3">
           <div>
-            <div className="text-[30px] leading-none font-bold tracking-tight text-xavf tabular-nums">
+            <div className="text-[13px] font-semibold text-kulrang">Xavfli buyurtmalar</div>
+            <div className="mt-2 text-[34px] leading-none font-bold tracking-tight text-siyoh tabular-nums">
+              <AnimatedNumber value={data.kpi.redCount} />
+              <span className="ml-1.5 text-sm font-medium text-kulrang">
+                / {data.kpi.totalOrders} ta
+              </span>
+            </div>
+          </div>
+          <span
+            aria-hidden="true"
+            className="h-10 w-10 rounded-xl bg-xavf-och text-xavf border border-xavf-chegara flex items-center justify-center shrink-0"
+          >
+            <ShieldAlert className="h-5 w-5" />
+          </span>
+        </article>
+
+        <article className="bright-card bright-card-hover rounded-2xl p-5 sm:p-6 stagger-2 border-t-4 border-t-brend flex items-start justify-between gap-3">
+          <div>
+            <div className="text-[13px] font-semibold text-kulrang">Jarima va brak xavfi</div>
+            <div className="mt-2 text-[34px] leading-none font-bold tracking-tight text-brend tabular-nums">
               $<AnimatedNumber value={data.kpi.totalMoneyAtRiskUsd} />
             </div>
-            <p className="text-xs text-kulrang-och mt-1.5">{dict.overview.metricRiskSub}</p>
           </div>
+          <span
+            aria-hidden="true"
+            className="h-10 w-10 rounded-xl bg-brend-och text-brend border border-brend-chegara flex items-center justify-center shrink-0"
+          >
+            <Wallet className="h-5 w-5" />
+          </span>
         </article>
 
-        <article className="bright-card bright-card-hover rounded-2xl p-5 stagger-2 flex flex-col justify-between gap-3 border-t-4 border-t-diqqat">
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-[13px] font-semibold text-kulrang">
-              {dict.overview.metricGap}
-            </span>
-            <span
-              aria-hidden="true"
-              className="h-9 w-9 rounded-xl bg-diqqat-och text-diqqat border border-diqqat-chegara flex items-center justify-center shrink-0"
-            >
-              <AlertTriangle className="h-4 w-4" />
-            </span>
-          </div>
+        <article className="bright-card bright-card-hover rounded-2xl p-5 sm:p-6 stagger-3 border-t-4 border-t-diqqat flex items-start justify-between gap-3">
           <div>
-            <div className="text-[30px] leading-none font-bold tracking-tight text-diqqat tabular-nums">
-              <AnimatedNumber value={data.kpi.totalPripiskaUnits} />{" "}
-              <span className="text-sm font-medium text-kulrang">{dict.pcs}</span>
+            <div className="text-[13px] font-semibold text-kulrang">
+              Hisobda chiqmayotgan kiyim
             </div>
-            <p className="text-xs text-kulrang-och mt-1.5">{dict.overview.metricGapSub}</p>
-          </div>
-        </article>
-
-        <article className="bright-card bright-card-hover rounded-2xl p-5 stagger-3 flex flex-col justify-between gap-3 border-t-4 border-t-brend">
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-[13px] font-semibold text-kulrang">
-              {dict.overview.metricCash}
-            </span>
-            <span
-              aria-hidden="true"
-              className="h-9 w-9 rounded-xl bg-brend-och text-brend border border-brend-chegara flex items-center justify-center shrink-0"
-            >
-              <Wallet className="h-4 w-4" />
-            </span>
-          </div>
-          <div>
-            <div className="text-[30px] leading-none font-bold tracking-tight text-brend tabular-nums">
-              <AnimatedNumber value={data.kpi.peakCashGapUzsMln} decimals={1} />{" "}
-              <span className="text-sm font-medium text-kulrang">{dict.mlnUzs}</span>
-            </div>
-            <p className="text-xs text-kulrang-och mt-1.5 truncate">
-              {data.kpi.peakCashGapWeek}
-            </p>
-          </div>
-        </article>
-
-        <article className="bright-card bright-card-hover rounded-2xl p-5 stagger-4 flex flex-col justify-between gap-3 border-t-4 border-t-joyida">
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-[13px] font-semibold text-kulrang">
-              {dict.overview.metricStaff}
-            </span>
-            <span
-              aria-hidden="true"
-              className="h-9 w-9 rounded-xl bg-joyida-och text-joyida border border-joyida-chegara flex items-center justify-center shrink-0"
-            >
-              <Users className="h-4 w-4" />
-            </span>
-          </div>
-          <div>
-            <div className="text-[30px] leading-none font-bold tracking-tight text-siyoh tabular-nums">
-              <AnimatedNumber value={data.kpi.overallEfficiencyPct} decimals={0} />%
-            </div>
-            <div className="mt-1.5 flex items-center gap-2 text-xs font-medium tabular-nums">
-              <span className="text-xavf">{data.kpi.redCount} {dict.status.RED}</span>
-              <span className="text-diqqat">{data.kpi.yellowCount} {dict.status.YELLOW}</span>
-              <span className="text-joyida">{data.kpi.greenCount} {dict.status.GREEN}</span>
+            <div className="mt-2 text-[34px] leading-none font-bold tracking-tight text-diqqat tabular-nums">
+              <AnimatedNumber value={data.kpi.totalPripiskaUnits} />
+              <span className="ml-1.5 text-sm font-medium text-kulrang">dona</span>
             </div>
           </div>
+          <span
+            aria-hidden="true"
+            className="h-10 w-10 rounded-xl bg-diqqat-och text-diqqat border border-diqqat-chegara flex items-center justify-center shrink-0"
+          >
+            <AlertTriangle className="h-5 w-5" />
+          </span>
         </article>
       </section>
 
-      {/* 2. Priority Alert Strip (or Clean Status Banner) */}
-      {topAlert ? (
-        <section className="rounded-2xl bg-gradient-to-r from-xavf-och via-mato to-diqqat-och border border-xavf-chegara px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-sm animate-card-rise">
+      {/* 2. Single Urgent Alert Strip */}
+      {topAlert && (
+        <section className="rounded-2xl bg-gradient-to-r from-xavf-och via-mato to-diqqat-och border border-xavf-chegara px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-xs animate-card-rise">
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <span
               aria-hidden="true"
-              className="mt-1 h-3 w-3 rounded-full bg-xavf animate-risk-dot shrink-0"
+              className="mt-1.5 h-2.5 w-2.5 rounded-full bg-xavf animate-risk-dot shrink-0"
             />
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-xavf" translate="no">
-                  {topAlert.orderId} ({topAlert.lineId})
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-xavf text-white text-[11px] font-semibold tabular-nums">
-                  -${fmtNum(topAlert.financialImpactUsd)}
-                </span>
-              </div>
-              <p className="text-[14px] font-medium text-siyoh leading-relaxed">
-                {topAlert.messageUz}
-              </p>
-            </div>
+            <p className="text-[14.5px] font-medium text-siyoh leading-relaxed">
+              {topAlert.messageUz}
+            </p>
           </div>
           <button
             type="button"
-            onClick={() => onOpenOrderSolutions(topAlert.orderId)}
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-brend hover:bg-brend-chuqur active:scale-[0.98] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
+            onClick={() => handleFocusAlertOrder(topAlert.orderId)}
+            className="min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-brend to-brend-indigo hover:from-brend-chuqur hover:to-brend active:scale-[0.98] text-white text-xs sm:text-sm font-bold transition-[background-color,transform] duration-150 cursor-pointer shrink-0 shadow-xs"
           >
-            <span>{dict.overview.alertButton}</span>
-            <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-          </button>
-        </section>
-      ) : (
-        <section className="rounded-2xl bg-gradient-to-r from-joyida-och to-mato border border-joyida-chegara px-5 py-4 flex flex-wrap items-center justify-between gap-4 animate-card-rise">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <CheckCircle2 aria-hidden="true" className="h-5 w-5 text-joyida shrink-0 mt-0.5" />
-            <div>
-              <div className="text-sm font-semibold text-joyida">
-                {dict.overview.allClearTitle}
-              </div>
-              <p className="text-xs text-siyoh mt-0.5">{dict.overview.allClearDesc}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenFloorTab}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-joyida hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
-          >
-            {dict.overview.sendReportCta}
+            Hal qilish
           </button>
         </section>
       )}
 
-      {/* 3. Active Orders Progress Board (Visible Orderly Grid) */}
-      <section className="bright-card rounded-2xl overflow-hidden animate-card-rise">
-        <div className="px-5 sm:px-6 py-4 border-b border-ip bg-gradient-to-r from-brend-och/60 to-mato flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[16px] font-bold tracking-tight text-siyoh">
-              {copy.boardTitle}
-            </h2>
-            <p className="text-xs text-kulrang mt-0.5">{copy.boardSub}</p>
-          </div>
-          <span className="px-3 py-1 rounded-full bg-mato border border-ip text-xs font-semibold text-brend tabular-nums">
-            {data.orders.length} ta buyurtma
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 sm:p-5 bg-osmon/45">
-          {data.orders.map((order) => {
-            const delayTxt =
-              order.projectedDelayDays > 0
-                ? `${order.projectedDelayDays} ${dict.days}`
-                : dict.onTime;
-
-            return (
+      {/* 3. One-Screen Control Board: Left Order List + Right 1-Click Fix */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Simple Orders List */}
+        <section className="lg:col-span-5 bright-card rounded-2xl overflow-hidden animate-card-rise">
+          <div className="px-5 py-3.5 border-b border-ip bg-gradient-to-r from-brend-och/60 to-mato flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[16px] font-bold text-siyoh">Buyurtmalar</h2>
+            <div className="inline-flex rounded-xl bg-osmon-chuqur p-1 text-xs">
               <button
-                key={order.id}
                 type="button"
-                onClick={() => onOpenOrderSolutions(order.id)}
-                className="group bright-card bright-card-hover rounded-xl p-4 text-left space-y-3 cursor-pointer"
+                aria-pressed={!onlyRisky}
+                onClick={() => setOnlyRisky(false)}
+                className={`min-h-[38px] px-3 py-1 rounded-lg font-semibold transition-colors duration-150 cursor-pointer ${
+                  !onlyRisky
+                    ? "bg-mato text-brend shadow-xs"
+                    : "text-kulrang hover:text-siyoh"
+                }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        translate="no"
-                        className="px-2 py-0.5 rounded-md bg-osmon-chuqur text-[11px] font-bold text-brend"
-                      >
-                        {order.id}
-                      </span>
-                      <span className="text-xs font-medium text-kulrang">
-                        {order.lineId}, {order.clientName}
-                      </span>
-                    </div>
-                    <h3 className="mt-1.5 text-[15px] font-bold text-siyoh group-hover:text-brend transition-colors duration-150 truncate">
-                      {order.productName}
-                    </h3>
-                  </div>
-                  <StatusPill status={order.status} label={dict.status[order.status]} />
-                </div>
-
-                <SeamTrack
-                  order={order}
-                  variant="compact"
-                  stageLabels={stageLabels}
-                  lostSuffix={copy.lostUnit}
-                  pcsWord={dict.pcs}
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs tabular-nums">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`font-semibold ${
-                        order.projectedDelayDays > 0 ? "text-xavf" : "text-joyida"
-                      }`}
-                    >
-                      {order.projectedDelayDays > 0 ? `+${delayTxt}` : delayTxt}
-                    </span>
-                    {order.balanceDiscrepancyQty > 0 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-diqqat-och border border-diqqat-chegara text-diqqat font-semibold">
-                        <AlertCircle aria-hidden="true" className="h-3 w-3" />
-                        {order.balanceDiscrepancyQty} {copy.gapSuffix}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {order.moneyAtRiskUsd >= 50 && (
-                      <span className="font-bold text-siyoh">${fmtNum(order.moneyAtRiskUsd)}</span>
-                    )}
-                    <span className="text-brend font-semibold inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform duration-150">
-                      <span>{copy.inspectBtn}</span>
-                      <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </div>
+                Hammasi ({data.orders.length})
               </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 4. Two-Column Analytics Row: Staff Availability + 4-Week Cashflow Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Staff Attendance Bars */}
-        <section className="lg:col-span-5 bright-card rounded-2xl p-5 sm:p-6 space-y-4 animate-card-rise">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-[16px] font-bold text-siyoh">{dict.cluster.staffTitle}</h2>
-              <p className="text-xs text-kulrang mt-0.5">{dict.cluster.staffSub}</p>
+              <button
+                type="button"
+                aria-pressed={onlyRisky}
+                onClick={() => setOnlyRisky(true)}
+                className={`min-h-[38px] px-3 py-1 rounded-lg font-semibold transition-colors duration-150 cursor-pointer ${
+                  onlyRisky
+                    ? "bg-mato text-brend shadow-xs"
+                    : "text-kulrang hover:text-siyoh"
+                }`}
+              >
+                Muammoli ({data.kpi.redCount + data.kpi.yellowCount})
+              </button>
             </div>
-            <Users aria-hidden="true" className="h-5 w-5 text-brend shrink-0" />
           </div>
 
-          <div className="space-y-3.5 pt-1">
-            {data.skills.map((skill) => {
-              const pct = Math.min(100, Math.round((skill.presentCount / skill.requiredCount) * 100));
-              const fillColor =
-                skill.status === "RED"
-                  ? "bg-xavf"
-                  : skill.status === "YELLOW"
-                    ? "bg-diqqat"
-                    : "bg-joyida";
+          {visibleOrders.length === 0 ? (
+            <div className="p-8 text-center space-y-3">
+              <p className="text-sm font-medium text-kulrang">
+                Hamma buyurtmalar joyida, muammoli buyurtma qolmadi.
+              </p>
+              <button
+                type="button"
+                onClick={() => setOnlyRisky(false)}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-ip bg-osmon hover:bg-brend-och text-xs font-bold text-brend cursor-pointer"
+              >
+                Hammasini ko'rish
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-ip/70">
+              {visibleOrders.map((order) => {
+                const active = selectedOrder?.id === order.id;
+                return (
+                  <button
+                    key={order.id}
+                    type="button"
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => onSelectOrder(order.id)}
+                    className={`w-full min-h-[60px] px-5 py-3.5 text-left transition-colors duration-150 cursor-pointer space-y-2 ${
+                      active
+                        ? "bg-brend-och/85 shadow-[inset_4px_0_0_var(--color-brend)]"
+                        : "hover:bg-osmon/60"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[14.5px] font-bold text-siyoh truncate">
+                          {order.productName}
+                        </div>
+                        <div className="text-xs text-kulrang mt-0.5 tabular-nums truncate">
+                          {order.lineId},{" "}
+                          {order.projectedDelayDays > 0
+                            ? `${order.projectedDelayDays} kun kechikish`
+                            : "vaqtida ketadi"}
+                        </div>
+                      </div>
 
-              return (
-                <div key={skill.skillCode} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-siyoh">
-                      {skill.skillLabelUz.split(" (")[0]}
-                    </span>
-                    <div className="flex items-center gap-2 tabular-nums">
-                      <span className="text-kulrang">
-                        {skill.presentCount}/{skill.requiredCount} {copy.presentShort}
-                      </span>
-                      {skill.deficitCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-xavf-och text-xavf border border-xavf-chegara font-bold">
-                          -{skill.deficitCount}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {order.moneyAtRiskUsd >= 50 && (
+                          <span className="text-xs font-bold text-siyoh tabular-nums">
+                            ${fmtNum(order.moneyAtRiskUsd)}
+                          </span>
+                        )}
+                        <StatusPill status={order.status} label={STATUS_UZ[order.status]} />
+                      </div>
                     </div>
-                  </div>
-                  <div className="h-2.5 w-full rounded-full bg-osmon-chuqur overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-[width] duration-700 ease-out ${fillColor}`}
-                      style={{ width: barsReady ? `${pct}%` : "0%" }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+
+                    <SeamTrack order={order} variant="compact" active={active} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
-        {/* Right: 4-Week Cashflow Visual Bar Chart */}
-        <section className="lg:col-span-7 bright-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 animate-card-rise">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-[16px] font-bold text-siyoh">{dict.overview.cashTitle}</h2>
-              <p className="text-xs text-kulrang mt-0.5">{dict.overview.cashSub}</p>
+        {/* Right: Selected Order Problem & 1-Click Solution */}
+        {selectedOrder && (
+          <section
+            ref={panelRef}
+            key={selectedOrder.id}
+            className={`lg:col-span-7 lg:sticky lg:top-20 scroll-mt-20 bright-card rounded-2xl p-5 sm:p-6 space-y-5 animate-panel-swap ${
+              flashSuccess ? "animate-success-flash" : ""
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-ip">
+              <div className="min-w-0">
+                <h2 className="text-[19px] font-bold tracking-tight text-siyoh truncate">
+                  {selectedOrder.productName}
+                </h2>
+                <p className="text-[13px] text-kulrang mt-0.5 truncate">
+                  {selectedOrder.lineId}, {selectedOrder.clientName}
+                </p>
+              </div>
+              <StatusPill
+                status={simResult?.afterStatus ?? selectedOrder.status}
+                label={STATUS_UZ[simResult?.afterStatus ?? selectedOrder.status]}
+              />
             </div>
-            <div className="flex items-center gap-3 text-xs font-medium">
-              <span className="inline-flex items-center gap-1.5 text-siyoh">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-brend" />
-                {dict.overview.inflowLabel}
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-siyoh">
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-diqqat" />
-                {dict.overview.outflowLabel}
-              </span>
+
+            {/* Situation + Clear 4-Stage Visual */}
+            <div className="rounded-xl bg-osmon/80 border border-ip p-4 space-y-3">
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-brend">Hozirgi holat</div>
+                <p className="text-[14px] font-medium text-siyoh leading-relaxed">
+                  {selectedOrder.blockerReason || "Ish me'yorida ketmoqda, to'siq yo'q."}
+                </p>
+              </div>
+              <SeamTrack order={selectedOrder} variant="full" />
             </div>
+
+            {/* 3 Simple 1-Click Rescue Actions */}
+            {selectedOrder.status !== "GREEN" ? (
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-siyoh">Qanday hal qilamiz?</h3>
+                  {simLoading && (
+                    <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-brend" />
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  {scenarios.map((sc, idx) => {
+                    const active = activeScenarioId === sc.scenarioId;
+                    return (
+                      <button
+                        key={sc.scenarioId}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => void handlePickScenario(sc)}
+                        className={`w-full min-h-[56px] rounded-xl border p-4 text-left transition-[background-color,border-color,transform,box-shadow] duration-150 cursor-pointer active:scale-[0.99] ${
+                          active
+                            ? "bg-brend-och border-brend ring-2 ring-brend/20"
+                            : "bg-mato hover:bg-osmon/60 border-ip"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[14.5px] font-bold text-siyoh truncate">
+                              {sc.titleUz}
+                            </span>
+                            {idx === 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-brend text-white text-[11px] font-bold shrink-0">
+                                Eng yaxshi
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`text-xs font-bold shrink-0 tabular-nums px-2.5 py-1 rounded-lg ${
+                              sc.netBenefitUsd >= 0
+                                ? "bg-joyida-och text-joyida"
+                                : "bg-diqqat-och text-diqqat"
+                            }`}
+                          >
+                            {sc.netBenefitUsd >= 0
+                              ? `+$${fmtNum(sc.netBenefitUsd)} foyda`
+                              : `-$${fmtNum(Math.abs(sc.netBenefitUsd))}`}
+                          </span>
+                        </div>
+                        <p className="text-[13px] text-kulrang mt-1.5 leading-relaxed">
+                          {sc.descriptionUz}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {simResult && (
+                  <div className="rounded-xl bg-gradient-to-r from-brend-och to-joyida-och/75 border border-brend-chegara p-4 space-y-2 animate-panel-swap">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-bold text-brend tabular-nums">
+                      <span>
+                        Kechikish: {simResult.beforeDelayDays} kundan {simResult.afterDelayDays}{" "}
+                        kunga
+                      </span>
+                      <span>
+                        Xavf: ${fmtNum(simResult.beforeMoneyAtRiskUsd)} dan $
+                        {fmtNum(simResult.afterMoneyAtRiskUsd)} ga
+                      </span>
+                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <Sparkles
+                        aria-hidden="true"
+                        className="h-4 w-4 text-brend shrink-0 mt-0.5"
+                      />
+                      <p className="text-[13.5px] font-medium text-siyoh leading-relaxed">
+                        {simResult.aiDecisionSummaryUz}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={applying}
+                  onClick={() => void handleApply()}
+                  className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-gradient-to-r from-brend to-brend-indigo hover:from-brend-chuqur hover:to-brend active:scale-[0.99] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-[background-color,transform,opacity] duration-150 cursor-pointer disabled:opacity-50"
+                >
+                  {applying ? (
+                    <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Check aria-hidden="true" className="h-4 w-4" />
+                  )}
+                  <span>{applying ? "Saqlanmoqda…" : "Tasdiqlash va qo'llash"}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-joyida-och border border-joyida-chegara p-6 text-center space-y-2.5 animate-panel-swap">
+                <div className="text-sm font-bold text-joyida">Bu buyurtma vaqtida ketadi</div>
+                <p className="text-xs text-siyoh">
+                  Boshqa buyurtmani tanlang yoki sehdan yangi xabar yuboring.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenFloorTab}
+                  className="min-h-[44px] mt-1 inline-flex items-center px-4 py-2 rounded-xl bg-mato hover:bg-osmon border border-joyida-chegara text-xs font-bold text-joyida transition-colors duration-150 cursor-pointer"
+                >
+                  Seh xabarini ochish
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      {/* 4. Three Compact Plain Summary Cards (Always Scannable, Zero Clutter) */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-card-rise">
+        <article className="bright-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-siyoh">Bugungi xodimlar</h3>
+            <Users aria-hidden="true" className="h-4 w-4 text-brend" />
           </div>
-
-          <div className="grid grid-cols-4 gap-3 pt-2 items-end">
-            {data.cashflow30d.map((w) => {
-              const inHeight = Math.max(12, Math.round((w.projectedInflowUsd / maxCashVal) * 110));
-              const outHeight = Math.max(12, Math.round((w.outflowUsd / maxCashVal) * 110));
-
-              return (
-                <div
-                  key={w.weekLabel}
-                  className={`rounded-xl p-3 border transition-colors duration-200 ${
-                    w.isCashGap
-                      ? "bg-xavf-och/60 border-xavf-chegara"
-                      : "bg-osmon/65 border-ip"
+          <div className="space-y-2">
+            {data.skills.map((s) => (
+              <div
+                key={s.skillCode}
+                className="flex items-center justify-between text-xs py-1 border-b border-ip/60 last:border-0"
+              >
+                <span className="font-medium text-siyoh">{s.skillLabelUz.split(" (")[0]}</span>
+                <span
+                  className={`font-bold tabular-nums ${
+                    s.deficitCount > 0 ? "text-xavf" : "text-joyida"
                   }`}
                 >
-                  <div className="h-32 flex items-end justify-center gap-2 pb-2">
-                    <div className="flex flex-col items-center gap-1">
-                      <span className="text-[10px] font-semibold text-brend tabular-nums">
-                        ${fmtNum(w.projectedInflowUsd)}
-                      </span>
-                      <div
-                        className="w-5 sm:w-6 rounded-t-md bg-gradient-to-t from-brend to-brend-indigo transition-[height] duration-700 ease-out"
-                        style={{ height: barsReady ? `${inHeight}px` : "0px" }}
-                      />
-                    </div>
-                    <div className="flex flex-col items-center gap-1">
-                      <span
-                        className={`text-[10px] font-semibold tabular-nums ${
-                          w.isCashGap ? "text-xavf" : "text-diqqat"
-                        }`}
-                      >
-                        ${fmtNum(w.outflowUsd)}
-                      </span>
-                      <div
-                        className={`w-5 sm:w-6 rounded-t-md transition-[height] duration-700 ease-out ${
-                          w.isCashGap
-                            ? "bg-gradient-to-t from-xavf to-rose-400"
-                            : "bg-gradient-to-t from-diqqat to-amber-400"
-                        }`}
-                        style={{ height: barsReady ? `${outHeight}px` : "0px" }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="border-t border-ip/80 pt-2 text-center space-y-1">
-                    <div className="text-[11px] font-semibold text-siyoh truncate">
-                      {w.weekLabel}
-                    </div>
-                    {w.isCashGap ? (
-                      <div className="inline-block px-2 py-0.5 rounded-full bg-xavf text-white text-[10px] font-bold tabular-nums">
-                        -{w.cashGapUzsMln.toFixed(1)} {dict.mlnUzs}
-                      </div>
-                    ) : (
-                      <div className="inline-block px-2 py-0.5 rounded-full bg-joyida-och text-joyida text-[10px] font-semibold">
-                        +{w.cashGapUzsMln === 0 ? dict.status.GREEN : ""}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                  {s.presentCount}/{s.requiredCount}
+                  {s.deficitCount > 0 ? ` (-${s.deficitCount})` : ""}
+                </span>
+              </div>
+            ))}
           </div>
-        </section>
-      </div>
+        </article>
+
+        <article className="bright-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-siyoh">Oylik kassasi (4 hafta)</h3>
+            <Wallet aria-hidden="true" className="h-4 w-4 text-brend" />
+          </div>
+          <div className="space-y-2">
+            {data.cashflow30d.map((w) => (
+              <div
+                key={w.weekLabel}
+                className="flex items-center justify-between text-xs py-1 border-b border-ip/60 last:border-0"
+              >
+                <span className="font-medium text-siyoh">{w.weekLabel}</span>
+                {w.isCashGap ? (
+                  <span className="font-bold text-xavf tabular-nums">
+                    -{w.cashGapUzsMln.toFixed(1)} mln
+                  </span>
+                ) : (
+                  <span className="font-semibold text-joyida tabular-nums">Yetarli</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="bright-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-siyoh">Ishonchli hamkor sehlar</h3>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-joyida">
+              <Lock aria-hidden="true" className="h-3 w-3" /> Yopiq
+            </span>
+          </div>
+          <div className="space-y-2">
+            {data.subcontractors.map((p) => (
+              <div
+                key={p.partnerId}
+                className="flex items-center justify-between gap-2 text-xs py-1 border-b border-ip/60 last:border-0"
+              >
+                <span className="font-medium text-siyoh truncate">{p.name.split(" (")[0]}</span>
+                <span className="font-bold text-brend tabular-nums shrink-0">
+                  +{p.freeDailyCapacityQty}/kun
+                </span>
+              </div>
+            ))}
+          </div>
+        </article>
+      </section>
     </div>
   );
 }

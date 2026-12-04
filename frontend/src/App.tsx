@@ -18,35 +18,30 @@ import {
   triggerTelegramSync,
 } from "./features/textile/api";
 import { FloorReportView } from "./features/textile/components/brigadir/FloorReportView";
-import { SolutionsView } from "./features/textile/components/orders/SolutionsView";
 import { HomeView } from "./features/textile/components/overview/HomeView";
-import { DICT } from "./features/textile/i18n";
 import type {
   DashboardData,
   DashboardViewState,
   IngestInputPayload,
-  LanguageCode,
-  PageId,
   TelegramStatus,
   ToastNotice,
 } from "./features/textile/types";
 
-function readInitialUrlState(): { tab: PageId; orderId: string } {
+type SimpleTab = "control" | "floor";
+
+function readInitialUrlState(): { tab: SimpleTab; orderId: string } {
   const params = new URLSearchParams(window.location.search);
   const rawTab = params.get("tab");
   const rawOrder = params.get("order")?.trim();
-  const validTab: PageId =
-    rawTab === "orders" || rawTab === "brigadir" ? rawTab : "overview";
   return {
-    tab: validTab,
+    tab: rawTab === "floor" || rawTab === "brigadir" ? "floor" : "control",
     orderId: rawOrder || "NMN-2401",
   };
 }
 
 export function App(): React.JSX.Element {
   const initialUrl = readInitialUrlState();
-  const [lang, setLang] = useState<LanguageCode>("uz");
-  const [tab, setTab] = useState<PageId>(initialUrl.tab);
+  const [tab, setTab] = useState<SimpleTab>(initialUrl.tab);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(initialUrl.orderId);
   const [viewState, setViewState] = useState<DashboardViewState>({ kind: "loading" });
   const [telegram, setTelegram] = useState<TelegramStatus>({
@@ -63,7 +58,6 @@ export function App(): React.JSX.Element {
   const [exportingKind, setExportingKind] = useState<"pitch-deck" | "report-pdf" | null>(null);
   const [syncingTelegram, setSyncingTelegram] = useState<boolean>(false);
 
-  const dict = DICT[lang];
   const lastReportIdRef = useRef<number>(0);
   const confirmResetTimerRef = useRef<number | null>(null);
   const urlOrderRef = useRef<string>(initialUrl.orderId);
@@ -104,7 +98,6 @@ export function App(): React.JSX.Element {
     };
   }, []);
 
-  // Keep URL query parameters synced cleanly
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     params.set("tab", tab);
@@ -113,7 +106,6 @@ export function App(): React.JSX.Element {
     window.history.replaceState(null, "", nextUrl);
   }, [tab, selectedOrderId]);
 
-  // Live 4-second poll so @Textile_1_bot phone confirmations & manager status stay updated
   useEffect(() => {
     if (viewState.kind !== "ready") {
       return;
@@ -124,7 +116,7 @@ export function App(): React.JSX.Element {
           const newestId = fresh.recentReports[0]?.id ?? 0;
           if (newestId > lastReportIdRef.current) {
             lastReportIdRef.current = newestId;
-            pushToast("info", dict.toasts.newTelegramArrived);
+            pushToast("info", "Telegramdan yangi xabar keldi");
           }
           setTelegram(freshTg);
           setViewState((curr) =>
@@ -132,11 +124,11 @@ export function App(): React.JSX.Element {
           );
         })
         .catch(() => {
-          // Graceful offline operation
+          // Offline safe
         });
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [viewState.kind, dict.toasts.newTelegramArrived]);
+  }, [viewState.kind]);
 
   async function handleIngest(input: IngestInputPayload): Promise<boolean> {
     if (viewState.kind !== "ready") {
@@ -153,12 +145,12 @@ export function App(): React.JSX.Element {
         res.alertCount > 0 ? "warning" : "success",
         res.alertCount > 0
           ? `${res.parsed.lineId}: hisobda farq aniqlandi`
-          : dict.toasts.reportAccepted
+          : "Hisobot bazaga yozildi"
       );
       return true;
     } catch (err) {
       setViewState({ kind: "ready", data: prev });
-      pushToast("warning", err instanceof Error ? err.message : "Hisobot yuborilmadi");
+      pushToast("warning", err instanceof Error ? err.message : "Xabar yuborilmadi");
       return false;
     }
   }
@@ -185,7 +177,7 @@ export function App(): React.JSX.Element {
   function handleDecisionApplied(fresh: DashboardData, orderId: string): void {
     setViewState({ kind: "ready", data: fresh });
     setSelectedOrderId(orderId);
-    pushToast("success", dict.toasts.decisionApplied);
+    pushToast("success", "Qaror qo'llandi, buyurtma yangilandi");
   }
 
   async function handleResetClick(): Promise<void> {
@@ -220,10 +212,10 @@ export function App(): React.JSX.Element {
       if (fresh.orders[0]) {
         setSelectedOrderId(fresh.orders[0].id);
       }
-      pushToast("info", dict.toasts.resetDone);
+      pushToast("info", "Boshlang'ich holatga qaytarildi");
     } catch (err) {
       setViewState({ kind: "ready", data: prev });
-      pushToast("warning", err instanceof Error ? err.message : "Tiklab bo'lmadi");
+      pushToast("warning", err instanceof Error ? err.message : "Qaytarib bo'lmadi");
     }
   }
 
@@ -236,7 +228,7 @@ export function App(): React.JSX.Element {
       await downloadArtifact(kind);
       pushToast(
         "success",
-        kind === "report-pdf" ? dict.toasts.exportedPdf : dict.toasts.exportedPptx
+        kind === "report-pdf" ? "PDF hisobot yuklab olindi" : "Taqdimot yuklab olindi"
       );
     } catch (err) {
       pushToast("warning", err instanceof Error ? err.message : "Fayl yuklanmadi");
@@ -249,20 +241,6 @@ export function App(): React.JSX.Element {
   const activeData =
     viewState.kind === "ready" || viewState.kind === "busy" ? viewState.data : null;
 
-  const navItems: Array<{ id: PageId; label: string; badge?: number }> = [
-    { id: "overview", label: dict.nav.overview.title },
-    {
-      id: "orders",
-      label: dict.nav.orders.title,
-      badge: activeData ? activeData.kpi.redCount + activeData.kpi.yellowCount : undefined,
-    },
-    {
-      id: "brigadir",
-      label: dict.nav.brigadir.title,
-      badge: activeData && activeData.recentReports.length > 0 ? activeData.recentReports.length : undefined,
-    },
-  ];
-
   return (
     <div className="min-h-screen flex flex-col">
       <a
@@ -272,10 +250,9 @@ export function App(): React.JSX.Element {
         Asosiy qismga o'tish
       </a>
 
-      {/* Bright Sticky Header */}
-      <header className="sticky top-0 z-30 bg-mato/88 backdrop-blur-md border-b border-ip shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 sm:py-0 sm:min-h-[68px] flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
-          {/* Brand */}
+      {/* Simple Bright Sticky Header */}
+      <header className="sticky top-0 z-30 bg-mato/90 backdrop-blur-md border-b border-ip shadow-xs">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 sm:py-0 sm:min-h-[68px] flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1 sm:flex-initial order-1">
             <span
               aria-hidden="true"
@@ -288,76 +265,52 @@ export function App(): React.JSX.Element {
                 translate="no"
                 className="text-[15px] sm:text-[16px] font-bold tracking-tight text-siyoh leading-tight truncate"
               >
-                {dict.brandName}
+                Tekstil Yordamchi
               </h1>
               <div className="text-[11.5px] font-medium text-kulrang truncate hidden sm:block">
-                {activeData?.factoryName ?? dict.brandSub}
+                {activeData?.factoryName ?? "Namangan tikuv fabrikasi"}
               </div>
             </div>
           </div>
 
-          {/* 3 Crisp Navigation Tabs */}
+          {/* 2 Clean Simple Tabs */}
           <nav
             aria-label="Asosiy bo'limlar"
-            className="order-3 w-full grid grid-cols-3 sm:order-2 sm:w-auto sm:inline-flex items-center rounded-xl bg-osmon-chuqur p-1 shrink-0 gap-1"
+            className="order-3 w-full grid grid-cols-2 sm:order-2 sm:w-auto sm:inline-flex items-center rounded-xl bg-osmon-chuqur p-1 shrink-0 gap-1"
           >
-            {navItems.map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => setTab(item.id)}
-                  className={`min-h-[44px] sm:min-h-[38px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11.5px] sm:text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 truncate ${
-                    active
-                      ? "bg-mato text-brend shadow-sm"
-                      : "text-kulrang hover:text-siyoh"
-                  }`}
-                >
-                  <span className="truncate">{item.label}</span>
-                  {typeof item.badge === "number" && item.badge > 0 && (
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold tabular-nums shrink-0 ${
-                        active ? "bg-brend text-white" : "bg-mato text-siyoh"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              aria-current={tab === "control" ? "page" : undefined}
+              onClick={() => setTab("control")}
+              className={`min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-[13.5px] font-bold transition-[background-color,color,box-shadow] duration-150 cursor-pointer ${
+                tab === "control" ? "bg-mato text-brend shadow-sm" : "text-kulrang hover:text-siyoh"
+              }`}
+            >
+              Boshqaruv
+            </button>
+            <button
+              type="button"
+              aria-current={tab === "floor" ? "page" : undefined}
+              onClick={() => setTab("floor")}
+              className={`min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-[13.5px] font-bold transition-[background-color,color,box-shadow] duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                tab === "floor" ? "bg-mato text-brend shadow-sm" : "text-kulrang hover:text-siyoh"
+              }`}
+            >
+              <span>Seh xabari</span>
+              {activeData && activeData.recentReports.length > 0 && (
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brend" />
+              )}
+            </button>
           </nav>
 
-          {/* Language, Live Bot & Confirm Reset */}
+          {/* Bot & Reset */}
           <div className="order-2 sm:order-3 flex items-center justify-end gap-2 shrink-0">
-            <div
-              role="group"
-              aria-label="Til"
-              className="hidden md:inline-flex rounded-xl bg-osmon-chuqur p-0.5 text-[11px] font-bold"
-            >
-              {(["uz", "ru", "en"] as const).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={lang === code}
-                  onClick={() => setLang(code)}
-                  className={`min-h-[34px] px-2 rounded-lg uppercase transition-colors duration-150 cursor-pointer ${
-                    lang === code ? "bg-mato text-brend shadow-xs" : "text-kulrang hover:text-siyoh"
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
-            </div>
-
             {telegram.botLink && (
               <a
                 href={telegram.botLink}
                 target="_blank"
                 rel="noreferrer"
-                className="min-h-[44px] sm:min-h-[38px] hidden min-[480px]:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-joyida-och hover:bg-joyida-chegara/50 border border-joyida-chegara active:scale-[0.98] text-joyida text-xs font-bold transition-colors duration-150"
+                className="min-h-[44px] sm:min-h-[38px] hidden min-[460px]:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-joyida-och hover:bg-joyida-chegara/50 border border-joyida-chegara active:scale-[0.98] text-joyida text-xs font-bold transition-colors duration-150"
               >
                 <span
                   aria-hidden="true"
@@ -367,7 +320,6 @@ export function App(): React.JSX.Element {
                 <span translate="no">@{telegram.botUsername}</span>
               </a>
             )}
-
             <button
               type="button"
               onClick={() => void handleResetClick()}
@@ -382,22 +334,22 @@ export function App(): React.JSX.Element {
                 aria-hidden="true"
                 className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`}
               />
-              <span>{confirmReset ? "Tasdiqlaysizmi?" : dict.resetDemo}</span>
+              <span>{confirmReset ? "Tasdiqlaysizmi?" : "Boshidan"}</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content Workspace */}
+      {/* Main Content */}
       <main
         id="asosiy-qism"
         tabIndex={-1}
-        className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 scroll-mt-20 outline-none"
+        className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 scroll-mt-20 outline-none"
       >
         {viewState.kind === "loading" && (
           <div className="bright-card rounded-2xl py-24 flex items-center justify-center gap-3 text-sm font-semibold text-kulrang">
             <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-brend" />
-            <span>{dict.loading}</span>
+            <span>Yuklanmoqda…</span>
           </div>
         )}
 
@@ -413,42 +365,25 @@ export function App(): React.JSX.Element {
               className="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brend hover:bg-brend-chuqur text-white text-xs font-bold cursor-pointer"
             >
               <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>{dict.retry}</span>
+              <span>Qayta urinish</span>
             </button>
           </div>
         )}
 
-        {activeData && tab === "overview" && (
+        {activeData && tab === "control" && (
           <HomeView
             data={activeData}
-            lang={lang}
-            dict={dict}
-            onOpenOrderSolutions={(orderId) => {
-              setSelectedOrderId(orderId);
-              setTab("orders");
-            }}
-            onOpenFloorTab={() => setTab("brigadir")}
-          />
-        )}
-
-        {activeData && tab === "orders" && (
-          <SolutionsView
-            data={activeData}
-            lang={lang}
-            dict={dict}
             selectedOrderId={selectedOrderId}
             onSelectOrder={setSelectedOrderId}
             onDecisionApplied={handleDecisionApplied}
-            onOpenFloorTab={() => setTab("brigadir")}
+            onOpenFloorTab={() => setTab("floor")}
             onNotice={pushToast}
           />
         )}
 
-        {activeData && tab === "brigadir" && (
+        {activeData && tab === "floor" && (
           <FloorReportView
             data={activeData}
-            lang={lang}
-            dict={dict}
             telegram={telegram}
             busy={busy}
             syncingTelegram={syncingTelegram}
@@ -456,40 +391,21 @@ export function App(): React.JSX.Element {
             onSyncTelegram={handleSyncTelegram}
             onOpenOrder={(orderId) => {
               setSelectedOrderId(orderId);
-              setTab("orders");
+              setTab("control");
             }}
           />
         )}
       </main>
 
-      {/* Clean Bright Footer */}
-      <footer className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-ip flex flex-wrap items-center justify-between gap-3 text-xs text-kulrang">
+      {/* Clean Footer */}
+      <footer className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-ip flex flex-wrap items-center justify-between gap-3 text-xs text-kulrang">
         <div className="flex flex-wrap items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-joyida" aria-hidden="true" />
-          <span className="font-semibold text-siyoh">{dict.brandName}</span>
-          <span>({dict.offlineSafe})</span>
+          <span className="font-bold text-siyoh">Tekstil Yordamchi</span>
+          <span>(Internetsiz ham ishlaydi)</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div
-            role="group"
-            aria-label="Til"
-            className="inline-flex md:hidden rounded-xl bg-osmon-chuqur p-0.5 text-[11px] font-bold"
-          >
-            {(["uz", "ru", "en"] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={lang === code}
-                onClick={() => setLang(code)}
-                className={`min-h-[34px] px-2 rounded-lg uppercase transition-colors duration-150 cursor-pointer ${
-                  lang === code ? "bg-mato text-brend shadow-xs" : "text-kulrang hover:text-siyoh"
-                }`}
-              >
-                {code}
-              </button>
-            ))}
-          </div>
           <button
             type="button"
             disabled={exportingKind !== null}
@@ -501,7 +417,7 @@ export function App(): React.JSX.Element {
             ) : (
               <FileText aria-hidden="true" className="h-3.5 w-3.5 text-brend" />
             )}
-            <span>{exportingKind === "report-pdf" ? "Tayyorlanmoqda…" : dict.exportPdf}</span>
+            <span>{exportingKind === "report-pdf" ? "Tayyorlanmoqda…" : "PDF hisobot"}</span>
           </button>
 
           <button
@@ -515,12 +431,14 @@ export function App(): React.JSX.Element {
             ) : (
               <Presentation aria-hidden="true" className="h-3.5 w-3.5 text-brend-indigo" />
             )}
-            <span>{exportingKind === "pitch-deck" ? "Tayyorlanmoqda…" : dict.exportPptx}</span>
+            <span>
+              {exportingKind === "pitch-deck" ? "Tayyorlanmoqda…" : "Taqdimot (PPTX)"}
+            </span>
           </button>
         </div>
       </footer>
 
-      {/* Safe-Area Animated Toast */}
+      {/* Toast */}
       {toast && (
         <div
           role="status"
