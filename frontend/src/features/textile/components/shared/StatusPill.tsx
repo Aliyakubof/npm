@@ -8,16 +8,16 @@ interface StatusPillProps {
 
 const STYLES: Record<TrafficLight, { dot: string; wrap: string }> = {
   RED: {
-    dot: "bg-[#B42318]",
-    wrap: "bg-[#FDF2F2] text-[#9F1C14] border-[#F8D0CE]",
+    dot: "bg-xavf",
+    wrap: "bg-xavf-och text-xavf border-xavf-chegara",
   },
   YELLOW: {
-    dot: "bg-[#B45309]",
-    wrap: "bg-[#FEF7EC] text-[#92400E] border-[#F7DEB6]",
+    dot: "bg-diqqat",
+    wrap: "bg-diqqat-och text-diqqat border-diqqat-chegara",
   },
   GREEN: {
-    dot: "bg-[#165B33]",
-    wrap: "bg-[#EEF6F1] text-[#165B33] border-[#C9E3D3]",
+    dot: "bg-joyida",
+    wrap: "bg-joyida-och text-joyida border-joyida-chegara",
   },
 };
 

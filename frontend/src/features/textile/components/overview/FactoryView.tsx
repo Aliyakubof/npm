@@ -15,6 +15,7 @@ import type {
   SimulationRequestPayload,
   SimulationResult,
 } from "../../types";
+import { SeamTrack } from "../shared/SeamTrack";
 import { StatusPill } from "../shared/StatusPill";
 
 interface FactoryViewProps {
@@ -129,77 +130,68 @@ export function FactoryView({
   const missingStaffCount = data.skills.reduce((sum, s) => sum + s.deficitCount, 0);
 
   return (
-    <div className="space-y-6 animate-view-enter">
-      {/* 1. Three Calm, Generous Headline Numbers */}
-      <section className="surface-card rounded-2xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#ECEAE4]">
-        <div className="p-6 sm:p-7 stagger-1">
-          <div className="text-[13px] font-medium text-[#63625C]">Xavfli buyurtmalar</div>
-          <div
-            key={data.kpi.redCount}
-            className="mt-2 text-[32px] leading-none font-semibold font-mono tracking-tight text-[#191918] tabular-nums animate-value-pop"
-          >
+    <div className="space-y-6">
+      {/* 1. Three Headline Numbers */}
+      <section className="surface-card rounded-2xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-ip">
+        <div className="p-5 sm:p-7">
+          <div className="text-[13px] font-medium text-kulrang">Xavfli buyurtmalar</div>
+          <div className="mt-2 text-[34px] leading-none font-semibold tracking-tight text-siyoh tabular-nums">
             {data.kpi.redCount}
-            <span className="ml-1.5 text-sm font-sans font-normal text-[#8F8E86]">
+            <span className="ml-1.5 text-sm font-normal text-kulrang">
               / {data.kpi.totalOrders} tadan
             </span>
           </div>
         </div>
 
-        <div className="p-6 sm:p-7 stagger-2">
-          <div className="text-[13px] font-medium text-[#63625C]">Jarima va brak xavfi</div>
-          <div
-            key={data.kpi.totalMoneyAtRiskUsd}
-            className="mt-2 text-[32px] leading-none font-semibold font-mono tracking-tight text-[#B42318] tabular-nums animate-value-pop"
-          >
+        <div className="p-5 sm:p-7">
+          <div className="text-[13px] font-medium text-kulrang">Jarima va brak xavfi</div>
+          <div className="mt-2 text-[34px] leading-none font-semibold tracking-tight text-xavf tabular-nums">
             ${fmtNum(data.kpi.totalMoneyAtRiskUsd)}
           </div>
         </div>
 
-        <div className="p-6 sm:p-7 stagger-3">
-          <div className="text-[13px] font-medium text-[#63625C]">Hisobda chiqmayotgan kiyim</div>
-          <div
-            key={data.kpi.totalPripiskaUnits}
-            className="mt-2 text-[32px] leading-none font-semibold font-mono tracking-tight text-[#B45309] tabular-nums animate-value-pop"
-          >
+        <div className="p-5 sm:p-7">
+          <div className="text-[13px] font-medium text-kulrang">Hisobda chiqmayotgan kiyim</div>
+          <div className="mt-2 text-[34px] leading-none font-semibold tracking-tight text-diqqat tabular-nums">
             {data.kpi.totalPripiskaUnits}
-            <span className="ml-1.5 text-sm font-sans font-normal text-[#8F8E86]">dona</span>
+            <span className="ml-1.5 text-sm font-normal text-kulrang">dona</span>
           </div>
         </div>
       </section>
 
-      {/* 2. Calm Priority Alert Strip */}
+      {/* 2. Priority Alert Strip */}
       {topAlert && (
-        <section className="rounded-2xl bg-[#FDF2F2] border border-[#F8D0CE] px-5 py-4 flex flex-wrap items-center justify-between gap-4 transition-all duration-300">
+        <section className="rounded-2xl bg-xavf-och border border-xavf-chegara px-5 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <AlertCircle className="h-5 w-5 text-[#B42318] shrink-0 mt-0.5" />
-            <p className="text-[14px] text-[#7A271A] leading-relaxed">{topAlert.messageUz}</p>
+            <AlertCircle className="h-5 w-5 text-xavf shrink-0 mt-0.5" />
+            <p className="text-[14px] text-xavf leading-relaxed">{topAlert.messageUz}</p>
           </div>
           <button
             type="button"
             onClick={() => onSelectOrder(topAlert.orderId)}
-            className="px-4 py-2 rounded-xl bg-[#165B33] hover:bg-[#114828] active:scale-[0.98] text-white text-xs font-semibold transition-all duration-200 cursor-pointer shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo hover:bg-indigo-chuqur active:scale-[0.98] text-white text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer shrink-0"
           >
             Hal qilish
           </button>
         </section>
       )}
 
-      {/* 3. Main Serene Two-Column Workspace */}
+      {/* 3. Main Two-Column Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Calm Order List */}
+        {/* Left: Order List with Compact Seam Track */}
         <section className="lg:col-span-6 surface-card rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#ECEAE4] flex items-center justify-between gap-2">
-            <h2 className="text-[16px] font-semibold tracking-tight text-[#191918]">
+          <div className="px-5 sm:px-6 py-3.5 border-b border-ip flex items-center justify-between gap-2">
+            <h2 className="text-[16px] font-semibold tracking-tight text-siyoh">
               Buyurtmalar
             </h2>
-            <div className="inline-flex rounded-xl bg-[#F3F2EE] p-1 text-xs">
+            <div className="inline-flex rounded-xl bg-paxta-tiniq p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setOnlyRisky(false)}
-                className={`px-3 py-1 rounded-lg font-medium transition-all duration-200 cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1 rounded-lg font-medium transition-colors duration-200 cursor-pointer ${
                   !onlyRisky
-                    ? "bg-white text-[#191918] shadow-xs"
-                    : "text-[#63625C] hover:text-[#191918]"
+                    ? "bg-mato text-siyoh shadow-xs"
+                    : "text-kulrang hover:text-siyoh"
                 }`}
               >
                 Hammasi ({data.orders.length})
@@ -207,10 +199,10 @@ export function FactoryView({
               <button
                 type="button"
                 onClick={() => setOnlyRisky(true)}
-                className={`px-3 py-1 rounded-lg font-medium transition-all duration-200 cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1 rounded-lg font-medium transition-colors duration-200 cursor-pointer ${
                   onlyRisky
-                    ? "bg-white text-[#191918] shadow-xs"
-                    : "text-[#63625C] hover:text-[#191918]"
+                    ? "bg-mato text-siyoh shadow-xs"
+                    : "text-kulrang hover:text-siyoh"
                 }`}
               >
                 Muammoli ({data.kpi.redCount + data.kpi.yellowCount})
@@ -218,63 +210,70 @@ export function FactoryView({
             </div>
           </div>
 
-          <div className="divide-y divide-[#F2F1EC]">
+          <div className="divide-y divide-paxta-tiniq">
             {visibleOrders.map((order) => {
               const active = selectedOrder?.id === order.id;
+              const delayLabel =
+                order.projectedDelayDays > 0
+                  ? `${order.projectedDelayDays} kun kechikyapti`
+                  : "Vaqtida ketadi";
+              const gapLabel =
+                order.balanceDiscrepancyQty > 0
+                  ? `, ${order.balanceDiscrepancyQty} ta farq`
+                  : "";
+
               return (
                 <button
                   key={order.id}
                   type="button"
                   onClick={() => onSelectOrder(order.id)}
-                  className={`w-full px-6 py-4 text-left flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer active:scale-[0.995] ${
+                  className={`w-full min-h-[56px] px-5 sm:px-6 py-3.5 text-left transition-colors duration-150 cursor-pointer space-y-2 ${
                     active
-                      ? "bg-[#EEF6F1]/85 shadow-[inset_3px_0_0_#165B33]"
-                      : "hover:bg-[#FAF9F6]"
+                      ? "bg-indigo-och/70 shadow-[inset_3px_0_0_var(--color-indigo)]"
+                      : "hover:bg-paxta"
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="text-[14.5px] font-semibold text-[#191918] truncate">
-                      {order.productName}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[14.5px] font-semibold text-siyoh truncate">
+                        {order.productName}
+                      </div>
+                      <div className="text-xs text-kulrang mt-0.5 tabular-nums truncate">
+                        {order.lineId}, {delayLabel}
+                        {gapLabel}
+                      </div>
                     </div>
-                    <div className="text-xs text-[#63625C] mt-1 tabular-nums">
-                      {order.lineId}
-                      {" · "}
-                      {order.projectedDelayDays > 0
-                        ? `${order.projectedDelayDays} kun kechikyapti`
-                        : "Vaqtida ketadi"}
-                      {order.balanceDiscrepancyQty > 0
-                        ? ` · ${order.balanceDiscrepancyQty} ta farq`
-                        : ""}
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {order.moneyAtRiskUsd >= 50 && (
+                        <span className="text-xs font-semibold text-siyoh tabular-nums">
+                          ${fmtNum(order.moneyAtRiskUsd)}
+                        </span>
+                      )}
+                      <StatusPill status={order.status} label={STATUS_UZ[order.status]} />
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    {order.moneyAtRiskUsd >= 50 && (
-                      <span className="font-mono text-xs font-semibold text-[#191918] tabular-nums">
-                        ${fmtNum(order.moneyAtRiskUsd)}
-                      </span>
-                    )}
-                    <StatusPill status={order.status} label={STATUS_UZ[order.status]} />
-                  </div>
+                  <SeamTrack order={order} variant="compact" />
                 </button>
               );
             })}
           </div>
         </section>
 
-        {/* Right: Animated Order Decision Panel */}
+        {/* Right: Order Decision Panel */}
         {selectedOrder && (
           <section
             key={selectedOrder.id}
-            className="lg:col-span-6 surface-card rounded-2xl p-6 sm:p-7 space-y-5 animate-panel-swap"
+            className="lg:col-span-6 surface-card rounded-2xl p-5 sm:p-7 space-y-5 animate-panel-swap"
           >
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#ECEAE4]">
-              <div>
-                <h2 className="text-[18px] font-semibold tracking-tight text-[#191918]">
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-ip">
+              <div className="min-w-0">
+                <h2 className="text-[18px] font-semibold tracking-tight text-siyoh truncate">
                   {selectedOrder.productName}
                 </h2>
-                <p className="text-[13px] text-[#63625C] mt-1">
-                  {selectedOrder.lineId} · {selectedOrder.clientName}
+                <p className="text-[13px] text-kulrang mt-1 truncate">
+                  {selectedOrder.lineId}, {selectedOrder.clientName}
                 </p>
               </div>
               <StatusPill
@@ -283,29 +282,23 @@ export function FactoryView({
               />
             </div>
 
-            {/* Plain Current Situation */}
-            <div className="rounded-xl bg-[#FAF9F6] border border-[#ECEAE4] p-4 space-y-2">
-              <div className="text-xs font-medium text-[#8F8E86]">Hozirgi holat</div>
-              <p className="text-[14px] text-[#191918] leading-relaxed">
-                {selectedOrder.blockerReason || "Ish me'yorida ketmoqda, muammo yo'q."}
-              </p>
-              <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-xs text-[#63625C] font-mono tabular-nums">
-                <span>Tikildi: {fmtNum(selectedOrder.sewnQty)} ta</span>
-                <span>OTK o'tdi: {fmtNum(selectedOrder.qcPassedQty)} ta</span>
-                {selectedOrder.balanceDiscrepancyQty > 0 && (
-                  <span className="text-[#B42318] font-semibold">
-                    Farq: {selectedOrder.balanceDiscrepancyQty} ta
-                  </span>
-                )}
+            {/* Current Situation + Full Stitched Seam */}
+            <div className="rounded-xl bg-paxta border border-ip p-4 space-y-3">
+              <div className="space-y-1">
+                <div className="text-xs font-medium text-kulrang">Hozirgi holat</div>
+                <p className="text-[14px] text-siyoh leading-relaxed">
+                  {selectedOrder.blockerReason || "Ish me'yorida ketmoqda, muammo yo'q."}
+                </p>
               </div>
+              <SeamTrack order={selectedOrder} variant="full" />
             </div>
 
             {/* 3 Simple 1-Click Solutions */}
             {selectedOrder.status !== "GREEN" ? (
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[#191918]">Qanday hal qilamiz?</h3>
-                  {simLoading && <Loader2 className="h-4 w-4 animate-spin text-[#165B33]" />}
+                  <h3 className="text-sm font-semibold text-siyoh">Qanday hal qilamiz?</h3>
+                  {simLoading && <Loader2 className="h-4 w-4 animate-spin text-indigo" />}
                 </div>
 
                 <div className="space-y-2.5">
@@ -316,19 +309,19 @@ export function FactoryView({
                         key={sc.scenarioId}
                         type="button"
                         onClick={() => void handlePickScenario(sc)}
-                        className={`w-full rounded-xl border p-4 text-left transition-all duration-200 cursor-pointer hover:-translate-y-[1px] active:scale-[0.99] ${
+                        className={`w-full min-h-[56px] rounded-xl border p-4 text-left transition-all duration-150 cursor-pointer active:scale-[0.99] ${
                           active
-                            ? "bg-[#EEF6F1] border-[#165B33] shadow-xs"
-                            : "bg-white hover:bg-[#FAF9F6] border-[#E8E6E0]"
+                            ? "bg-indigo-och border-indigo shadow-xs"
+                            : "bg-mato hover:bg-paxta border-ip"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <span className="text-[14px] font-semibold text-[#191918]">
+                          <span className="text-[14px] font-semibold text-siyoh">
                             {sc.titleUz}
                           </span>
                           <span
-                            className={`font-mono text-xs font-semibold shrink-0 tabular-nums ${
-                              sc.netBenefitUsd >= 0 ? "text-[#165B33]" : "text-[#B45309]"
+                            className={`text-xs font-semibold shrink-0 tabular-nums ${
+                              sc.netBenefitUsd >= 0 ? "text-joyida" : "text-diqqat"
                             }`}
                           >
                             {sc.netBenefitUsd >= 0
@@ -336,7 +329,7 @@ export function FactoryView({
                               : `-$${fmtNum(Math.abs(sc.netBenefitUsd))}`}
                           </span>
                         </div>
-                        <p className="text-[12.5px] text-[#63625C] mt-1.5 leading-relaxed">
+                        <p className="text-[13px] text-kulrang mt-1.5 leading-relaxed">
                           {sc.descriptionUz}
                         </p>
                       </button>
@@ -347,10 +340,10 @@ export function FactoryView({
                 {simResult && (
                   <div
                     key={simResult.aiDecisionSummaryUz}
-                    className="rounded-xl bg-[#EEF6F1]/75 border border-[#C9E3D3] p-4 flex items-start gap-2.5 animate-panel-swap"
+                    className="rounded-xl bg-indigo-och/75 border border-indigo-chegara p-4 flex items-start gap-2.5 animate-panel-swap"
                   >
-                    <Sparkles className="h-4 w-4 text-[#165B33] shrink-0 mt-0.5" />
-                    <p className="text-[13.5px] text-[#191918] leading-relaxed">
+                    <Sparkles className="h-4 w-4 text-indigo shrink-0 mt-0.5" />
+                    <p className="text-[13.5px] text-siyoh leading-relaxed">
                       {simResult.aiDecisionSummaryUz}
                     </p>
                   </div>
@@ -360,7 +353,7 @@ export function FactoryView({
                   type="button"
                   disabled={applying}
                   onClick={() => void handleApply()}
-                  className="w-full py-3.5 px-4 rounded-xl bg-[#165B33] hover:bg-[#114828] active:scale-[0.985] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all duration-200 shadow-xs cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-indigo hover:bg-indigo-chuqur active:scale-[0.99] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all duration-150 shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {applying ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -371,17 +364,17 @@ export function FactoryView({
                 </button>
               </div>
             ) : (
-              <div className="rounded-xl bg-[#EEF6F1] border border-[#C9E3D3] p-6 text-center space-y-2 animate-panel-swap">
-                <div className="text-sm font-semibold text-[#165B33]">
+              <div className="rounded-xl bg-joyida-och border border-joyida-chegara p-6 text-center space-y-2.5 animate-panel-swap">
+                <div className="text-sm font-semibold text-joyida">
                   Bu buyurtma vaqtida ketadi
                 </div>
-                <p className="text-xs text-[#2B6648]">
+                <p className="text-xs text-siyoh">
                   Boshqa xavfli buyurtmani tanlang yoki sexdan yangi hisobot yuboring.
                 </p>
                 <button
                   type="button"
                   onClick={onOpenFloorTab}
-                  className="mt-1 inline-flex px-4 py-2 rounded-xl bg-white hover:bg-[#FAF9F6] border border-[#C9E3D3] text-xs font-semibold text-[#165B33] transition-all duration-200 active:scale-[0.98] cursor-pointer"
+                  className="min-h-[44px] mt-1 inline-flex items-center px-4 py-2 rounded-xl bg-mato hover:bg-paxta border border-joyida-chegara text-xs font-semibold text-joyida transition-colors duration-150 cursor-pointer"
                 >
                   Sexdan hisobot yuborish
                 </button>
@@ -391,25 +384,25 @@ export function FactoryView({
         )}
       </div>
 
-      {/* 4. Smooth Animated Collapsible Details */}
+      {/* 4. Collapsible Details */}
       <section className="surface-card rounded-2xl overflow-hidden">
         <button
           type="button"
           onClick={() => setShowMoreDetails((v) => !v)}
-          className="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-[#FAF9F6] transition-colors duration-200 cursor-pointer"
+          className="w-full min-h-[56px] px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-paxta transition-colors duration-150 cursor-pointer"
         >
-          <div>
-            <span className="text-sm font-semibold text-[#191918]">
+          <div className="min-w-0">
+            <span className="text-sm font-semibold text-siyoh">
               Qo'shimcha: Oylik kassasi, xodimlar va hamkor sexlar
             </span>
-            <span className="block sm:inline sm:ml-3 text-xs text-[#8F8E86]">
-              {missingStaffCount > 0 ? `${missingStaffCount} ta xodim yetishmaydi · ` : ""}
-              Oylik kuni: {data.kpi.peakCashGapUzsMln.toFixed(1)} mln so'm xavf ·{" "}
+            <span className="block sm:inline sm:ml-3 text-xs text-kulrang tabular-nums mt-0.5 sm:mt-0">
+              {missingStaffCount > 0 ? `${missingStaffCount} ta xodim yetishmaydi, ` : ""}
+              Oylik kuni: {data.kpi.peakCashGapUzsMln.toFixed(1)} mln so'm xavf,{" "}
               {data.subcontractors.length} ta hamkor sex
             </span>
           </div>
           <ChevronDown
-            className={`h-4 w-4 text-[#8F8E86] shrink-0 transition-transform duration-300 ${
+            className={`h-4 w-4 text-kulrang shrink-0 transition-transform duration-300 ${
               showMoreDetails ? "rotate-180" : ""
             }`}
           />
@@ -417,19 +410,19 @@ export function FactoryView({
 
         <div className="accordion-content" data-open={showMoreDetails}>
           <div className="accordion-inner">
-            <div className="border-t border-[#ECEAE4] p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="border-t border-ip p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#63625C]">Bugungi xodimlar</h3>
+                <h3 className="text-xs font-semibold text-kulrang">Bugungi xodimlar</h3>
                 <div className="space-y-2.5">
                   {data.skills.map((s) => (
                     <div
                       key={s.skillCode}
-                      className="flex items-center justify-between text-sm py-1 border-b border-[#F2F1EC] last:border-0"
+                      className="flex items-center justify-between text-sm py-1 border-b border-paxta-tiniq last:border-0"
                     >
-                      <span className="text-[#191918]">{s.skillLabelUz.split(" (")[0]}</span>
+                      <span className="text-siyoh">{s.skillLabelUz.split(" (")[0]}</span>
                       <span
-                        className={`font-mono text-xs font-semibold tabular-nums ${
-                          s.deficitCount > 0 ? "text-[#B42318]" : "text-[#165B33]"
+                        className={`text-xs font-semibold tabular-nums ${
+                          s.deficitCount > 0 ? "text-xavf" : "text-joyida"
                         }`}
                       >
                         {s.presentCount}/{s.requiredCount}
@@ -441,20 +434,20 @@ export function FactoryView({
               </div>
 
               <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-[#63625C]">Oylik kassasi (4 hafta)</h3>
+                <h3 className="text-xs font-semibold text-kulrang">Oylik kassasi (4 hafta)</h3>
                 <div className="space-y-2.5">
                   {data.cashflow30d.map((w) => (
                     <div
                       key={w.weekLabel}
-                      className="flex items-center justify-between text-xs py-1 border-b border-[#F2F1EC] last:border-0"
+                      className="flex items-center justify-between text-xs py-1 border-b border-paxta-tiniq last:border-0"
                     >
-                      <span className="text-[#191918]">{w.weekLabel}</span>
+                      <span className="text-siyoh">{w.weekLabel}</span>
                       {w.isCashGap ? (
-                        <span className="font-mono font-semibold text-[#B45309] tabular-nums">
+                        <span className="font-semibold text-diqqat tabular-nums">
                           -{w.cashGapUzsMln.toFixed(1)} mln
                         </span>
                       ) : (
-                        <span className="font-mono text-[#165B33] tabular-nums">Yetarli</span>
+                        <span className="text-joyida tabular-nums">Yetarli</span>
                       )}
                     </div>
                   ))}
@@ -463,8 +456,8 @@ export function FactoryView({
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold text-[#63625C]">Ishonchli hamkor sexlar</h3>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#165B33]">
+                  <h3 className="text-xs font-semibold text-kulrang">Ishonchli hamkor sexlar</h3>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo">
                     <Lock className="h-3 w-3" /> Yopiq
                   </span>
                 </div>
@@ -472,11 +465,11 @@ export function FactoryView({
                   {data.subcontractors.map((p) => (
                     <div
                       key={p.partnerId}
-                      className="text-xs py-1 border-b border-[#F2F1EC] last:border-0"
+                      className="text-xs py-1 border-b border-paxta-tiniq last:border-0"
                     >
-                      <div className="font-semibold text-[#191918]">{p.name.split(" (")[0]}</div>
-                      <div className="text-[#8F8E86] mt-0.5">
-                        Bo'sh: +{p.freeDailyCapacityQty} dona/kun · ${p.costPerUnitUsd.toFixed(2)}
+                      <div className="font-semibold text-siyoh">{p.name.split(" (")[0]}</div>
+                      <div className="text-kulrang mt-0.5 tabular-nums">
+                        Bo'sh: +{p.freeDailyCapacityQty} dona/kun, ${p.costPerUnitUsd.toFixed(2)}
                       </div>
                     </div>
                   ))}
