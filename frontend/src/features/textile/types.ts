@@ -165,6 +165,7 @@ export interface TextileDashboardData {
   workforce: WorkforceRoleMetric[];
   subcontractors: SubcontractorUnit[];
   messages: BrigadirMessage[];
+  presets?: BrigadirPreset[];
   dataSourceMode: "live-api" | "deterministic-fallback";
 }
 

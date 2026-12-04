@@ -223,6 +223,7 @@ export function App(): React.JSX.Element {
                   lang={lang}
                   t={t}
                   messages={activeData.messages}
+                  presets={activeData.presets}
                   busy={busy}
                   onSendIngest={(input) => void handleIngest(input)}
                 />

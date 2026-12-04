@@ -14,6 +14,7 @@ import { StatusBadge } from "../shared/StatusBadge";
 interface WhatIfPanelProps {
   lang: LanguageCode;
   t: UiDictionary;
+  orders: TextileOrder[];
   order: TextileOrder;
   params: SimulationParams;
   outcome: SimulationOutcome;
@@ -21,22 +22,40 @@ interface WhatIfPanelProps {
   onResetWhatIf: () => void;
 }
 
+function resolveScenarioOrder(
+  orders: TextileOrder[],
+  scenario: WhatIfPresetScenario
+): TextileOrder {
+  if (scenario.kind === "stress") {
+    return orders.find((o) => o.status === "GREEN") ?? orders[0];
+  }
+  const redOrders = orders.filter((o) => o.status === "RED");
+  if (scenario.id === "rescue-subcontract" && redOrders[1]) {
+    return redOrders[1];
+  }
+  return redOrders[0] ?? orders[0];
+}
+
 export function WhatIfPanel({
   lang,
   t,
+  orders,
   order,
   params,
   outcome,
   onChangeParams,
   onResetWhatIf,
 }: WhatIfPanelProps): React.JSX.Element {
-  function handleScenarioClick(scenario: WhatIfPresetScenario): void {
+  function handleScenarioClick(
+    scenario: WhatIfPresetScenario,
+    resolvedOrderId: string
+  ): void {
     if (params.activeScenarioId === scenario.id) {
       onResetWhatIf();
       return;
     }
     onChangeParams({
-      orderId: scenario.targetOrderId,
+      orderId: resolvedOrderId,
       activeScenarioId: scenario.id,
       ...scenario.params,
     });
@@ -75,12 +94,13 @@ export function WhatIfPanel({
           {WHAT_IF_SCENARIOS.map((sc) => {
             const active = params.activeScenarioId === sc.id;
             const isStress = sc.kind === "stress";
+            const target = resolveScenarioOrder(orders, sc);
             return (
               <button
                 key={sc.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => handleScenarioClick(sc)}
+                onClick={() => handleScenarioClick(sc, target.id)}
                 className={`rounded-lg border p-2.5 text-left transition cursor-pointer ${
                   active
                     ? isStress
@@ -100,7 +120,7 @@ export function WhatIfPanel({
                     {isStress ? t.orders.stressBadge : t.orders.rescueBadge}
                   </span>
                   <span className="text-[10px] font-mono font-bold text-slate-500">
-                    {sc.targetOrderId.toUpperCase()}
+                    {target.code}
                   </span>
                 </div>
                 <div className="text-xs font-bold text-slate-900 leading-snug">

@@ -2,7 +2,7 @@ import React from "react";
 import { MessageSquareText, Zap } from "lucide-react";
 import { NAMANGAN_PRESETS } from "../../data/presets";
 import { formatInteger, resolveText, type UiDictionary } from "../../i18n";
-import type { BrigadirMessage, IngestInput, LanguageCode } from "../../types";
+import type { BrigadirMessage, BrigadirPreset, IngestInput, LanguageCode } from "../../types";
 import { StatusBadge } from "../shared/StatusBadge";
 import { ChatComposer } from "./ChatComposer";
 import { ChatFeed } from "./ChatFeed";
@@ -11,6 +11,7 @@ interface BrigadirPageProps {
   lang: LanguageCode;
   t: UiDictionary;
   messages: BrigadirMessage[];
+  presets?: BrigadirPreset[];
   busy: boolean;
   onSendIngest: (input: IngestInput) => void;
 }
@@ -19,9 +20,11 @@ export function BrigadirPage({
   lang,
   t,
   messages,
+  presets,
   busy,
   onSendIngest,
 }: BrigadirPageProps): React.JSX.Element {
+  const presetList = presets && presets.length > 0 ? presets : NAMANGAN_PRESETS;
   const latestCopilot = [...messages]
     .reverse()
     .find((m) => m.sender === "copilot" && (m.parsedTags || m.pieceRate));
@@ -56,7 +59,7 @@ export function BrigadirPage({
           </div>
 
           <div className="space-y-2">
-            {NAMANGAN_PRESETS.map((preset) => (
+            {presetList.map((preset) => (
               <button
                 key={preset.id}
                 type="button"

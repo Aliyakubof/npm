@@ -115,6 +115,7 @@ export function OrdersPage({
           <WhatIfPanel
             lang={lang}
             t={t}
+            orders={activeData.orders}
             order={selectedOrder}
             params={simParams}
             outcome={simOutcome}

@@ -1,4 +1,9 @@
 import {
+  adaptBackendDashboard,
+  type BackendDashboardResponse,
+  type BackendIngestResponse,
+} from "./adapter";
+import {
   createInitialDashboard,
   runLocalDeterministicIngest,
 } from "./data/simulator";
@@ -49,9 +54,14 @@ export async function checkLiveAiMode(): Promise<boolean> {
 export async function loadTextileDashboard(): Promise<TextileDashboardData> {
   const apiReady = await hasTextileEndpoints();
   if (apiReady) {
-    const res = await fetch("/api/textile/dashboard");
-    if (res.ok) {
-      return (await res.json()) as TextileDashboardData;
+    try {
+      const res = await fetch("/api/textile/dashboard");
+      if (res.ok) {
+        const raw = (await res.json()) as BackendDashboardResponse;
+        return adaptBackendDashboard(raw);
+      }
+    } catch {
+      // Fallback to local dataset
     }
   }
   return createInitialDashboard();
@@ -63,17 +73,24 @@ export async function ingestBrigadirReport(
 ): Promise<TextileDashboardData> {
   const apiReady = await hasTextileEndpoints();
   if (apiReady) {
-    const res = await fetch("/api/textile/ingest", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text: input.text,
-        image_base64: input.imageBase64 ?? null,
-        image_name: input.imageName ?? null,
-      }),
-    });
-    if (res.ok) {
-      return (await res.json()) as TextileDashboardData;
+    try {
+      const res = await fetch("/api/textile/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender_name: "Brigadir (Namangan)",
+          channel: input.imageBase64 ? "ledger_photo" : "telegram_text",
+          message_text: input.text,
+          image_base64: input.imageBase64 ?? null,
+          image_mime_type: input.imageBase64 ? "image/png" : null,
+        }),
+      });
+      if (res.ok) {
+        const raw = (await res.json()) as BackendIngestResponse;
+        return adaptBackendDashboard(raw.dashboard);
+      }
+    } catch {
+      // Fallback to local deterministic ingest
     }
   }
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -81,10 +98,17 @@ export async function ingestBrigadirReport(
 }
 
 export async function resetTextileDemo(): Promise<TextileDashboardData> {
-  try {
-    await fetch("/api/system/seed", { method: "POST" });
-  } catch {
-    // Offline fallback continues cleanly
+  const apiReady = await hasTextileEndpoints();
+  if (apiReady) {
+    try {
+      const res = await fetch("/api/textile/reset", { method: "POST" });
+      if (res.ok) {
+        const raw = (await res.json()) as BackendDashboardResponse;
+        return adaptBackendDashboard(raw);
+      }
+    } catch {
+      // Fallback
+    }
   }
-  return loadTextileDashboard();
+  return createInitialDashboard();
 }
