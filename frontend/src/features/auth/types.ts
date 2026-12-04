@@ -9,6 +9,7 @@ export interface ManagerUser {
 export interface AuthStatus {
   authenticated: boolean;
   authConfigured: boolean;
+  backendUnavailable?: boolean;
   user: ManagerUser | null;
   botUsername: string | null;
   botLink: string | null;

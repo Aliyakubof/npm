@@ -52,6 +52,9 @@ async function extractErrorDetail(res: Response, fallback: string): Promise<stri
   } catch {
     // Plain text fallback
   }
+  if (res.status >= 500) {
+    return "Serverga ulanib bo'lmadi";
+  }
   return fallback;
 }
 
@@ -64,29 +67,43 @@ export async function fetchAuthMe(): Promise<AuthStatus> {
 }
 
 export async function loginWithPassword(username: string, password: string): Promise<AuthStatus> {
-  const res = await fetch("/api/auth/login", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
-  });
-  if (!res.ok) {
-    throw new Error(await extractErrorDetail(res, "Login yoki parol noto'g'ri."));
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      throw new Error(await extractErrorDetail(res, "Login yoki parol noto'g'ri."));
+    }
+    return adaptAuthStatus((await res.json()) as RawAuthStatus);
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new Error("Serverga ulanib bo'lmadi");
+    }
+    throw err;
   }
-  return adaptAuthStatus((await res.json()) as RawAuthStatus);
 }
 
 export async function loginWithTelegramCode(code: string): Promise<AuthStatus> {
-  const res = await fetch("/api/auth/login-telegram", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code }),
-  });
-  if (!res.ok) {
-    throw new Error(await extractErrorDetail(res, "Kod noto'g'ri yoki muddati tugagan."));
+  try {
+    const res = await fetch("/api/auth/login-telegram", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    if (!res.ok) {
+      throw new Error(await extractErrorDetail(res, "Kod noto'g'ri yoki muddati tugagan."));
+    }
+    return adaptAuthStatus((await res.json()) as RawAuthStatus);
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new Error("Serverga ulanib bo'lmadi");
+    }
+    throw err;
   }
-  return adaptAuthStatus((await res.json()) as RawAuthStatus);
 }
 
 export async function logoutManager(): Promise<AuthStatus> {

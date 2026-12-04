@@ -233,3 +233,62 @@ export type DashboardViewState =
   | { kind: "error"; message: string }
   | { kind: "ready"; data: DashboardData }
   | { kind: "busy"; data: DashboardData };
+
+export type PulseMoodType = "good" | "hard" | "tired";
+export type PulseActionType = "bonus" | "day_off" | "fix_condition";
+
+export interface PulseMoodComment {
+  id: number;
+  lineId: string;
+  mood: PulseMoodType;
+  commentUz: string;
+  createdAt: string;
+}
+
+export interface PulseMoodSummary {
+  good: number;
+  hard: number;
+  tired: number;
+  totalVotes: number;
+  stabilityPct: number;
+  comments: PulseMoodComment[];
+}
+
+export interface PulseLineItem {
+  lineId: string;
+  orderId: string;
+  productName: string;
+  skillFocusUz: string;
+  presentWorkers: number;
+  assignedWorkers: number;
+  missingWorkers: number;
+  overtimeHoursWeek: number;
+  pieceworkDropPct: number;
+  riskScore: number;
+  status: TrafficLight;
+  retentionCostUsd: number;
+  turnoverLossUsd: number;
+  lastActionType: string;
+  lastActionNoteUz: string;
+  moodSummary: PulseMoodSummary;
+}
+
+export interface PulseData {
+  kpi: {
+    highRiskLines: number;
+    totalLines: number;
+    savableTurnoverLossUsd: number;
+    teamMoodPct: number;
+  };
+  lines: PulseLineItem[];
+  moodSummary: PulseMoodSummary;
+  recentComments: PulseMoodComment[];
+}
+
+export interface PulseActionResult {
+  applied: boolean;
+  lineId: string;
+  actionType: PulseActionType;
+  noteUz: string;
+  pulse: PulseData;
+}

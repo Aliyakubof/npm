@@ -5,10 +5,17 @@ import uuid
 from typing import Any, Literal
 
 from app.core.db import get_db
-from app.features.textile.dataset import INITIAL_ORDERS, INITIAL_SKILLS
+from app.features.textile.dataset import (
+    INITIAL_ORDERS,
+    INITIAL_PULSE_LINES,
+    INITIAL_PULSE_MOODS,
+    INITIAL_SKILLS,
+)
 from app.features.textile.schemas import (
     InputChannel,
     ParsedBrigadirReport,
+    PulseActionType,
+    PulseMoodType,
     SourceMode,
     StoredReportItem,
 )
@@ -22,6 +29,8 @@ def seed_textile_data(reset: bool = True) -> None:
             conn.execute("DELETE FROM textile_skills")
             conn.execute("DELETE FROM textile_reports")
             conn.execute("DELETE FROM textile_pending_reports")
+            conn.execute("DELETE FROM textile_pulse_state")
+            conn.execute("DELETE FROM textile_pulse_moods")
 
         existing = conn.execute("SELECT COUNT(*) FROM textile_orders").fetchone()[0]
         if existing == 0:
@@ -57,6 +66,29 @@ def seed_textile_data(reset: bool = True) -> None:
                 )
                 """,
                 INITIAL_SKILLS,
+            )
+
+        existing_pulse = conn.execute("SELECT COUNT(*) FROM textile_pulse_state").fetchone()[0]
+        if existing_pulse == 0:
+            conn.executemany(
+                """
+                INSERT INTO textile_pulse_state (
+                    line_id, overtime_hours_week, relief_score, last_action_type, last_action_note_uz
+                ) VALUES (
+                    :line_id, :overtime_hours_week, :relief_score, :last_action_type, :last_action_note_uz
+                )
+                """,
+                INITIAL_PULSE_LINES,
+            )
+
+        existing_moods = conn.execute("SELECT COUNT(*) FROM textile_pulse_moods").fetchone()[0]
+        if existing_moods == 0:
+            conn.executemany(
+                """
+                INSERT INTO textile_pulse_moods (line_id, mood, comment_uz)
+                VALUES (:line_id, :mood, :comment_uz)
+                """,
+                INITIAL_PULSE_MOODS,
             )
 
 
@@ -238,6 +270,19 @@ def apply_order_intervention(
                 order_id,
             ),
         )
+        if overtime_hours > 0.0:
+            line_id = str(row["line_id"])
+            conn.execute(
+                """
+                INSERT INTO textile_pulse_state (line_id, overtime_hours_week, relief_score)
+                VALUES (?, ?, 0)
+                ON CONFLICT(line_id) DO UPDATE SET
+                    overtime_hours_week = ROUND(textile_pulse_state.overtime_hours_week + excluded.overtime_hours_week, 1),
+                    relief_score = MAX(0, textile_pulse_state.relief_score - 5),
+                    updated_at = datetime('now')
+                """,
+                (line_id, overtime_hours),
+            )
         return True
 
 
@@ -372,4 +417,67 @@ def list_manager_chats() -> list[int]:
                 continue
 
     return sorted(chat_ids)
+
+
+def fetch_pulse_states() -> dict[str, dict[str, Any]]:
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM textile_pulse_state").fetchall()
+    return {str(r["line_id"]): dict(r) for r in rows}
+
+
+def fetch_pulse_moods(limit: int = 80) -> list[dict[str, Any]]:
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM textile_pulse_moods ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def apply_pulse_action_db(line_id: str, action_type: PulseActionType) -> tuple[bool, str]:
+    relief_map: dict[PulseActionType, tuple[int, float, str]] = {
+        "bonus": (24, 0.0, "Tezkor rag'bat (+$40) patok jamoasiga tayinlandi"),
+        "day_off": (28, 3.5, "1 kun navbatli dam va smena almashtirish tasdiqlandi"),
+        "fix_condition": (22, 1.0, "Usta bilan shaxsiy suhbat va mashina sozlash belgilandi"),
+    }
+    relief_delta, overtime_cut, note_uz = relief_map[action_type]
+    with get_db() as conn:
+        order_row = conn.execute(
+            "SELECT 1 FROM textile_orders WHERE line_id = ? LIMIT 1",
+            (line_id,),
+        ).fetchone()
+        pulse_row = conn.execute(
+            "SELECT 1 FROM textile_pulse_state WHERE line_id = ? LIMIT 1",
+            (line_id,),
+        ).fetchone()
+        if order_row is None and pulse_row is None:
+            return False, ""
+
+        conn.execute(
+            """
+            INSERT INTO textile_pulse_state (
+                line_id, overtime_hours_week, relief_score, last_action_type, last_action_note_uz, updated_at
+            ) VALUES (?, 0.0, ?, ?, ?, datetime('now'))
+            ON CONFLICT(line_id) DO UPDATE SET
+                overtime_hours_week = ROUND(MAX(0.0, textile_pulse_state.overtime_hours_week - ?), 1),
+                relief_score = MIN(65, textile_pulse_state.relief_score + ?),
+                last_action_type = excluded.last_action_type,
+                last_action_note_uz = excluded.last_action_note_uz,
+                updated_at = datetime('now')
+            """,
+            (line_id, relief_delta, action_type, note_uz, overtime_cut, relief_delta),
+        )
+    return True, note_uz
+
+
+def insert_pulse_mood(line_id: str, mood: PulseMoodType, comment_uz: str) -> int:
+    with get_db() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO textile_pulse_moods (line_id, mood, comment_uz)
+            VALUES (?, ?, ?)
+            """,
+            (line_id, mood, comment_uz),
+        )
+        return int(cursor.lastrowid or 0)
 

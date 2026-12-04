@@ -137,6 +137,25 @@ CREATE TABLE IF NOT EXISTS textile_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS textile_pulse_state (
+    line_id TEXT PRIMARY KEY,
+    overtime_hours_week REAL NOT NULL DEFAULT 0.0,
+    relief_score INTEGER NOT NULL DEFAULT 0,
+    last_action_type TEXT NOT NULL DEFAULT '',
+    last_action_note_uz TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS textile_pulse_moods (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    line_id TEXT NOT NULL,
+    mood TEXT NOT NULL CHECK (mood IN ('good', 'hard', 'tired')),
+    comment_uz TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_textile_pulse_moods_id ON textile_pulse_moods(id DESC);
 """
 
 

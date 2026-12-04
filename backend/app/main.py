@@ -20,6 +20,7 @@ from app.features.analyzer.router import router as analyzer_router
 from app.features.analyzer.service import list_evaluations, seed_demo_data
 from app.features.auth.repository import ensure_env_admin_user
 from app.features.auth.router import router as auth_router
+from app.features.opportunities.router import router as opportunities_router
 from app.features.textile.repository import seed_textile_data
 from app.features.textile.router import router as textile_router
 from app.features.textile.telegram_bridge import run_telegram_polling_loop
@@ -100,6 +101,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(analyzer_router)
     app.include_router(textile_router)
+    app.include_router(opportunities_router)
 
     # Optional 1-port production bundle serving when frontend/dist is built
     dist_dir = REPO_ROOT / "frontend" / "dist"

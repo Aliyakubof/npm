@@ -52,12 +52,13 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
       <div className="w-full max-w-md space-y-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span
-              aria-hidden="true"
-              className="bg-[#10B981] text-white rounded-lg w-9 h-9 flex items-center justify-center font-bold text-base shrink-0"
-            >
-              T
-            </span>
+            <img
+              src="/logo.png?v=2"
+              alt={t.appName}
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-lg border border-[#E2E8F0] bg-white object-contain p-0.5 shrink-0"
+            />
             <div className="min-w-0">
               <h1 className="text-[17px] font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
                 {t.appName}
@@ -128,7 +129,17 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
           </div>
 
           <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-4">
-            {!status.authConfigured && (
+            {status.backendUnavailable && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C] leading-relaxed"
+              >
+                <span className="font-semibold">{t.auth.envWarningPrefix}</span>{" "}
+                {t.connectError} (8000)
+              </div>
+            )}
+
+            {!status.backendUnavailable && !status.authConfigured && (
               <div
                 role="alert"
                 className="rounded-lg border border-diqqat-chegara bg-diqqat-och px-3.5 py-2.5 text-xs text-diqqat leading-relaxed"

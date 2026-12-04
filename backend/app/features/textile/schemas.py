@@ -17,6 +17,8 @@ SkillCode = Literal["overlock", "raspashivka", "bichuvchi", "dazmolchi"]
 InputChannel = Literal["telegram_voice", "telegram_text", "ledger_photo"]
 SourceMode = Literal["live-api", "local-cache", "deterministic-fallback"]
 ScenarioId = Literal["OVERTIME", "REALLOCATE", "SUBCONTRACT"]
+PulseMoodType = Literal["good", "hard", "tired"]
+PulseActionType = Literal["bonus", "day_off", "fix_condition"]
 
 
 class SimulationRequest(BaseModel):
@@ -334,3 +336,88 @@ class TextileArtifactResponse(BaseModel):
     download_url: str
     item_count: int
     orders_covered: int
+
+
+class PulseMoodComment(BaseModel):
+    """Anonymous shift mood feedback message linked to a production line."""
+
+    id: int
+    line_id: str
+    mood: PulseMoodType
+    comment_uz: str
+    created_at: str
+
+
+class PulseMoodSummary(BaseModel):
+    """Aggregated shift mood counts and recent anonymous comments."""
+
+    good: int = Field(..., ge=0)
+    hard: int = Field(..., ge=0)
+    tired: int = Field(..., ge=0)
+    total_votes: int = Field(..., ge=0)
+    stability_pct: int = Field(..., ge=0, le=100)
+    comments: list[PulseMoodComment] = Field(default_factory=list)
+
+
+class PulseLineItem(BaseModel):
+    """Burnout & turnover risk metrics computed for one sewing line."""
+
+    line_id: str
+    order_id: str
+    product_name: str
+    skill_focus_uz: str
+    present_workers: int
+    assigned_workers: int
+    missing_workers: int
+    overtime_hours_week: float
+    piecework_drop_pct: int
+    risk_score: int = Field(..., ge=0, le=100)
+    status: OrderStatus
+    retention_cost_usd: float
+    turnover_loss_usd: float
+    last_action_type: str = ""
+    last_action_note_uz: str = ""
+    mood_summary: PulseMoodSummary
+
+
+class PulseKpi(BaseModel):
+    """Top KPI strip for Team Pulse turnover radar."""
+
+    high_risk_lines: int
+    total_lines: int
+    savable_turnover_loss_usd: float
+    team_mood_pct: int = Field(..., ge=0, le=100)
+
+
+class PulseResponse(BaseModel):
+    """Full Team Pulse radar payload synchronized with live orders & overtime."""
+
+    kpi: PulseKpi
+    lines: list[PulseLineItem]
+    mood_summary: PulseMoodSummary
+    recent_comments: list[PulseMoodComment]
+
+
+class PulseActionRequest(BaseModel):
+    """Director retention action applied to a production line."""
+
+    line_id: str = Field(..., min_length=2, max_length=32)
+    action_type: PulseActionType
+
+
+class PulseActionResponse(BaseModel):
+    """Result after persisting a retention action and recalculating line risk."""
+
+    applied: bool
+    line_id: str
+    action_type: PulseActionType
+    note_uz: str
+    pulse: PulseResponse
+
+
+class PulseMoodSimRequest(BaseModel):
+    """Simulated or live 1-click Telegram shift mood poll response."""
+
+    line_id: str = Field(..., min_length=2, max_length=32)
+    mood: PulseMoodType
+    comment_uz: str = Field(default="", max_length=240)

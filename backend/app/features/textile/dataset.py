@@ -325,3 +325,140 @@ DEMO_PRESETS: list[DemoPreset] = [
         ),
     ),
 ]
+
+INITIAL_PULSE_LINES: list[dict[str, Any]] = [
+    {
+        "line_id": "3-patok",
+        "overtime_hours_week": 9.0,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+    {
+        "line_id": "2-liniya",
+        "overtime_hours_week": 9.5,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+    {
+        "line_id": "4-patok",
+        "overtime_hours_week": 5.0,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+    {
+        "line_id": "5-patok",
+        "overtime_hours_week": 4.5,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+    {
+        "line_id": "1-liniya",
+        "overtime_hours_week": 1.5,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+    {
+        "line_id": "6-liniya",
+        "overtime_hours_week": 2.0,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+    {
+        "line_id": "7-patok",
+        "overtime_hours_week": 1.0,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+    {
+        "line_id": "8-patok",
+        "overtime_hours_week": 1.5,
+        "relief_score": 0,
+        "last_action_type": "",
+        "last_action_note_uz": "",
+    },
+]
+
+INITIAL_PULSE_MOODS: list[dict[str, str]] = [
+    {
+        "line_id": "1-liniya",
+        "mood": "good",
+        "comment_uz": "Ish rejimi barqaror, smena vaqtida yopilyapti",
+    },
+    {
+        "line_id": "1-liniya",
+        "mood": "good",
+        "comment_uz": "Mato va furnitura uzluksiz kelyapti",
+    },
+    {
+        "line_id": "6-liniya",
+        "mood": "good",
+        "comment_uz": "Tushlik va tanaffus vaqti joyida",
+    },
+    {
+        "line_id": "7-patok",
+        "mood": "good",
+        "comment_uz": "Buyurtma rejasi bo'yicha tinch ishlayapmiz",
+    },
+    {
+        "line_id": "8-patok",
+        "mood": "good",
+        "comment_uz": "Yangi shogirdlar ham me'yorga tushdi",
+    },
+    {
+        "line_id": "4-patok",
+        "mood": "hard",
+        "comment_uz": "Raspashivka tezligi biroz og'irlik qilyapti",
+    },
+    {
+        "line_id": "5-patok",
+        "mood": "hard",
+        "comment_uz": "Dazmol stoli oldida tayyor kiyim yig'ilib qoldi",
+    },
+    {
+        "line_id": "2-liniya",
+        "mood": "hard",
+        "comment_uz": "Zamok kutishda bo'sh turib qolgan vaqtlar bo'ldi",
+    },
+    {
+        "line_id": "2-liniya",
+        "mood": "tired",
+        "comment_uz": "2 kundan beri qo'shimcha smenada qolib ishlayapmiz",
+    },
+    {
+        "line_id": "3-patok",
+        "mood": "tired",
+        "comment_uz": "Overlok mashinasi qizib ketyapti",
+    },
+    {
+        "line_id": "3-patok",
+        "mood": "tired",
+        "comment_uz": "3 kundan beri kechqurun qolyapmiz",
+    },
+    {
+        "line_id": "3-patok",
+        "mood": "hard",
+        "comment_uz": "3 kishi chiqmagani uchun yuklama ikki hissa oshdi",
+    },
+]
+
+SIMULATED_MOOD_COMMENTS: dict[str, list[str]] = {
+    "good": [
+        "Bugungi smena yengil o'tdi, kayfiyat yaxshi",
+        "Uskuna va mato joyida, ishbay daromad yaxshi chiqdi",
+    ],
+    "hard": [
+        "Bugun sur'at ancha baland, biroz qiyinroq bo'ldi",
+        "Bitta mashinani sozlab berishsa tezlik qaytadi",
+    ],
+    "tired": [
+        "Smena cho'zilib ketdi, qo'shimcha dam kerak",
+        "Overlok mashinasi qizib ketyapti, charchoq sezilyapti",
+    ],
+}

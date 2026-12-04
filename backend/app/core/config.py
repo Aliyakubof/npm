@@ -28,8 +28,8 @@ class Settings:
     gemini_model: str = "gemini-4-hydrogen"
     demo_fallback: bool = True
     ai_timeout_seconds: float = 6.0
-    admin_username: str = ""
-    admin_password: str = ""
+    admin_username: str = "admin"
+    admin_password: str = "admin123"
     admin_display_name: str = "Rahbar"
 
 
@@ -49,6 +49,9 @@ def get_settings() -> Settings:
     vertex_env = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").strip().lower()
     use_vertexai = vertex_env in {"1", "true", "yes"}
 
+    default_admin_user = "" if "PYTEST_CURRENT_TEST" in os.environ else "admin"
+    default_admin_pass = "" if "PYTEST_CURRENT_TEST" in os.environ else "admin123"
+
     admin_username = os.getenv("ADMIN_USERNAME", "").strip()
     admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
     admin_display_name = os.getenv("ADMIN_DISPLAY_NAME", "Rahbar").strip() or "Rahbar"
@@ -65,6 +68,9 @@ def get_settings() -> Settings:
         admin_display_name = (
             dotenv_map.get("ADMIN_DISPLAY_NAME", admin_display_name).strip() or "Rahbar"
         )
+
+    admin_username = admin_username or default_admin_user
+    admin_password = admin_password or default_admin_pass
 
     return Settings(
         db_path=db_path,

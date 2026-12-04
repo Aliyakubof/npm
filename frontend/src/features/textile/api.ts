@@ -1,12 +1,16 @@
 import {
   adaptDashboard,
   adaptParsedReport,
+  adaptPulseActionResponse,
+  adaptPulseResponse,
   adaptSimulation,
   adaptTelegramStatus,
   adaptTelegramSync,
   type RawApplyResponse,
   type RawDashboardResponse,
   type RawIngestResponse,
+  type RawPulseActionResponse,
+  type RawPulseResponse,
   type RawSimulationResponse,
   type RawTelegramStatus,
   type RawTelegramSyncResponse,
@@ -15,6 +19,10 @@ import type {
   DashboardData,
   IngestInputPayload,
   ParsedReport,
+  PulseActionResult,
+  PulseActionType,
+  PulseData,
+  PulseMoodType,
   SimulationRequestPayload,
   SimulationResult,
   TelegramStatus,
@@ -189,4 +197,43 @@ export async function downloadArtifact(kind: "pitch-deck" | "report-pdf"): Promi
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+}
+
+export async function fetchPulseData(): Promise<PulseData> {
+  const res = await fetch("/api/textile/pulse");
+  if (!res.ok) {
+    throw new Error(`Jamoa pulsi yuklanmadi (${res.status})`);
+  }
+  return adaptPulseResponse((await res.json()) as RawPulseResponse);
+}
+
+export async function applyPulseAction(
+  lineId: string,
+  actionType: PulseActionType
+): Promise<PulseActionResult> {
+  const res = await fetch("/api/textile/pulse/action", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ line_id: lineId, action_type: actionType }),
+  });
+  if (!res.ok) {
+    throw new Error(`Qarorni qo'llab bo'lmadi (${res.status})`);
+  }
+  return adaptPulseActionResponse((await res.json()) as RawPulseActionResponse);
+}
+
+export async function simulatePulseMood(
+  lineId: string,
+  mood: PulseMoodType,
+  commentUz = ""
+): Promise<PulseData> {
+  const res = await fetch("/api/textile/pulse/mood-sim", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ line_id: lineId, mood, comment_uz: commentUz }),
+  });
+  if (!res.ok) {
+    throw new Error(`Puls javobini yozib bo'lmadi (${res.status})`);
+  }
+  return adaptPulseResponse((await res.json()) as RawPulseResponse);
 }

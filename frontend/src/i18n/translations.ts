@@ -7,6 +7,8 @@ export interface AppTranslations {
   tabs: {
     control: string;
     floor: string;
+    pulse: string;
+    opportunities: string;
   };
   status: {
     RED: string;
@@ -129,6 +131,110 @@ export interface AppTranslations {
     genericError: string;
     logoutBtn: string;
   };
+  pulse: {
+    kpiHighRisk: string;
+    linesUnit: string;
+    kpiSavableLoss: string;
+    kpiMood: string;
+    stableSuffix: string;
+    radarTitle: string;
+    radarSub: string;
+    staffPresent: (present: number, assigned: number) => string;
+    riskSuffix: string;
+    statusStable: string;
+    fatigueReasonsTitle: string;
+    overtimeLabel: string;
+    hoursWeekSuffix: string;
+    missingWorkersLabel: string;
+    workersUnit: string;
+    pieceworkLabel: string;
+    dropSuffix: string;
+    normalPace: string;
+    saveVsLossTitle: string;
+    saveVsLossText: (costUsd: string, riskPct: number, lossUsd: string) => string;
+    actionSectionTitle: string;
+    applyingBtn: string;
+    applyActionBtn: string;
+    actions: {
+      bonus: { title: string; desc: string; costBadge: string };
+      day_off: { title: string; desc: string; costBadge: string };
+      fix_condition: { title: string; desc: string; costBadge: string };
+    };
+    appliedBadgePrefix: string;
+    moodPulseTitle: string;
+    moodPulseSub: string;
+    testPulseLabel: string;
+    moods: {
+      good: string;
+      hard: string;
+      tired: string;
+    };
+    votesUnit: string;
+    anonymousFeedTitle: string;
+    noComments: string;
+    loadError: string;
+    actionSuccess: string;
+    actionError: string;
+    moodSimSuccess: string;
+    moodSimError: string;
+  };
+  opportunities: {
+    copyBtn: string;
+    copiedBtn: string;
+    copiedToast: string;
+    skills: {
+      title: string;
+      subtitle: string;
+      unitsPerDay: string;
+      uzsPerDay: string;
+      loadError: string;
+      postError: string;
+      allFull: string;
+      missingBadge: (count: number) => string;
+      impactSummary: (
+        present: number,
+        required: number,
+        lossPct: number,
+        lostUnits: string,
+        lossUzs: string
+      ) => string;
+      prepareBtn: string;
+      preparingBtn: string;
+      draftTitle: string;
+    };
+    export: {
+      title: string;
+      subtitle: string;
+      passportBtn: string;
+      downloadingBtn: string;
+      pdfSuccess: string;
+      pdfError: string;
+      loadError: string;
+      capacityLabel: string;
+      pcsPerDay: string;
+      ordersLabel: string;
+      onTimeLabel: string;
+      buyerLetterTitle: string;
+      buyerLetterSub: string;
+    };
+    grants: {
+      title: string;
+      subtitle: string;
+      loadError: string;
+      draftError: string;
+      empty: string;
+      fitBadge: string;
+      demoBadge: string;
+      benefitLabel: string;
+      deadlineLabel: string;
+      reqLabel: string;
+      verifiedLabel: string;
+      sourceLink: string;
+      draftBtn: string;
+      draftingBtn: string;
+      draftTitle: string;
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<Lang, AppTranslations> = {
@@ -139,6 +245,8 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
     tabs: {
       control: "Boshqaruv",
       floor: "Sex xabari",
+      pulse: "Jamoa Pulsi",
+      opportunities: "Imkoniyatlar",
     },
     status: {
       RED: "Xavfli",
@@ -263,6 +371,118 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
       genericError: "Kirishda xatolik yuz berdi.",
       logoutBtn: "Chiqish",
     },
+    pulse: {
+      kpiHighRisk: "Ketish xavfi yuqori patoklar",
+      linesUnit: "ta",
+      kpiSavableLoss: "Saqlab qolish mumkin bo'lgan zarar",
+      kpiMood: "Bugungi jamoa kayfiyati",
+      stableSuffix: "barqaror",
+      radarTitle: "Patoklar radari",
+      radarSub: "Charchash va kadrlar ketish ehtimoli",
+      staffPresent: (present, assigned) => `${present}/${assigned} xodim`,
+      riskSuffix: "xavf",
+      statusStable: "Barqaror",
+      fatigueReasonsTitle: "Charchash sabablari va ko'rsatkichlar",
+      overtimeLabel: "Haftalik overtime",
+      hoursWeekSuffix: "soat/hafta",
+      missingWorkersLabel: "Yetishmayotgan xodim",
+      workersUnit: "kishi",
+      pieceworkLabel: "Ishbay daromad o'zgarishi",
+      dropSuffix: "pasaygan",
+      normalPace: "Me'yorda",
+      saveVsLossTitle: "Saqlab qolish vs Zarar",
+      saveVsLossText: (costUsd, riskPct, lossUsd) =>
+        `Bugun $${costUsd} rag'bat (yoki 1 kun dam) bermasangiz, oy oxirida ketish xavfi ${riskPct}%. Ketsa zarar: $${lossUsd}.`,
+      actionSectionTitle: "Saqlab qolish uchun harakat",
+      applyingBtn: "Saqlanmoqda…",
+      applyActionBtn: "Qarorni qo'llash",
+      actions: {
+        bonus: {
+          title: "Tezkor rag'bat (+$40)",
+          desc: "Eng charchagan tikuvchilarga smena yakuni uchun tezkor mukofot ajratish.",
+          costBadge: "$40 xarajat",
+        },
+        day_off: {
+          title: "1 kun dam / smena almashtirish",
+          desc: "Haftalik overtime bosimini tushirish va patokni navbat bilan dam oldirish.",
+          costBadge: "Overtime -3.5 s.",
+        },
+        fix_condition: {
+          title: "Usta bilan shaxsiy suhbat",
+          desc: "Qizib ketayotgan mashinalarni sozlash va brigada sharoitini joyida tekshirish.",
+          costBadge: "Sharoit nazorati",
+        },
+      },
+      appliedBadgePrefix: "Oxirgi qaror:",
+      moodPulseTitle: "Telegram 1-klik Kayfiyat Pulsi",
+      moodPulseSub: "Smena oxirida ishchilar Telegram botda anonim 1 tugma bilan javob beradi.",
+      testPulseLabel: "Telegram pulsini sinash:",
+      moods: {
+        good: "Yaxshi",
+        hard: "Qiyinroq",
+        tired: "Charchadik",
+      },
+      votesUnit: "ovoz",
+      anonymousFeedTitle: "Anonim fikrlar",
+      noComments: "Hali anonim izoh qoldirilmagan.",
+      loadError: "Jamoa pulsi yuklanmadi",
+      actionSuccess: "Qaror saqlandi, patok xavfi yangilandi",
+      actionError: "Qarorni saqlab bo'lmadi",
+      moodSimSuccess: "Telegram pulsi qabul qilindi",
+      moodSimError: "Kayfiyat pulsini yozib bo'lmadi",
+    },
+    opportunities: {
+      copyBtn: "Nusxalash",
+      copiedBtn: "Nusxalandi",
+      copiedToast: "Matn buferga nusxalandi",
+      skills: {
+        title: "Mutaxassis kerak",
+        subtitle: "Yetishmayotgan kadrlar tufayli yo'qotilayotgan kunlik quvvat va tayyor vakansiya",
+        unitsPerDay: "dona/kun",
+        uzsPerDay: "so'm/kun",
+        loadError: "Kadrlar holatini yuklab bo'lmadi",
+        postError: "E'lon matnini tayyorlab bo'lmadi",
+        allFull: "Hozircha barcha kasblar to'liq",
+        missingBadge: (count) => `${count} nafar yetishmayapti`,
+        impactSummary: (present, required, lossPct, lostUnits, lossUzs) =>
+          `Shtat: ${present}/${required} · Quvvat pasayishi: -${lossPct}% · Yo'qotish: ${lostUnits} dona/kun (~${lossUzs} so'm)`,
+        prepareBtn: "E'lon tayyorla",
+        preparingBtn: "Tayyorlanmoqda…",
+        draftTitle: "Tayyor vakansiya matni",
+      },
+      export: {
+        title: "Chet elga tanitish",
+        subtitle: "Xaridorlarga yuborish uchun bazadagi haqiqiy raqamlarga asoslangan pasport va xat",
+        passportBtn: "Fabrika pasporti (PDF)",
+        downloadingBtn: "PDF tayyorlanmoqda…",
+        pdfSuccess: "Fabrika pasporti PDF yuklab olindi",
+        pdfError: "Fabrika pasportini yaratib bo'lmadi",
+        loadError: "Fabrika ma'lumotlari yuklanmadi",
+        capacityLabel: "Kunlik quvvat",
+        pcsPerDay: "dona/kun",
+        ordersLabel: "Faol buyurtmalar",
+        onTimeLabel: "O'z vaqtida (Yashil)",
+        buyerLetterTitle: "Xaridorga xat (Ingliz tilida)",
+        buyerLetterSub: "Bazadagi real raqamlar asosida tuzilgan tayyor murojaat matni",
+      },
+      grants: {
+        title: "Grantlar",
+        subtitle: "Fabrika profiliga mos davlat va xalqaro ko'mak dasturlari namunalari",
+        loadError: "Grantlar ro'yxatini yuklab bo'lmadi",
+        draftError: "Ariza asosini tayyorlab bo'lmadi",
+        empty: "Hozircha mos dasturlar topilmadi.",
+        fitBadge: "Sizga mos",
+        demoBadge: "Namunaviy ma'lumot, tekshirilmagan",
+        benefitLabel: "Nima beradi",
+        deadlineLabel: "Muddati",
+        reqLabel: "Talablar",
+        verifiedLabel: "Tekshirildi",
+        sourceLink: "Manba",
+        draftBtn: "Ariza asosini yoz",
+        draftingBtn: "Yozilmoqda…",
+        draftTitle: "Ariza uchun asos matni",
+      },
+    },
   },
 
   ru: {
@@ -272,6 +492,8 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
     tabs: {
       control: "Управление",
       floor: "Сообщения цеха",
+      pulse: "Пульс команды",
+      opportunities: "Возможности",
     },
     status: {
       RED: "Риск",
@@ -396,6 +618,118 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
       genericError: "Ошибка при входе в систему.",
       logoutBtn: "Выйти",
     },
+    pulse: {
+      kpiHighRisk: "Потоки с высоким риском ухода",
+      linesUnit: "шт.",
+      kpiSavableLoss: "Ущерб, который можно предотвратить",
+      kpiMood: "Настроение команды сегодня",
+      stableSuffix: "стабильно",
+      radarTitle: "Радар потоков",
+      radarSub: "Усталость и вероятность текучести кадров",
+      staffPresent: (present, assigned) => `${present}/${assigned} сотр.`,
+      riskSuffix: "риск",
+      statusStable: "Стабильно",
+      fatigueReasonsTitle: "Причины усталости и показатели",
+      overtimeLabel: "Переработка за неделю",
+      hoursWeekSuffix: "ч/нед",
+      missingWorkersLabel: "Нехватка сотрудников",
+      workersUnit: "чел.",
+      pieceworkLabel: "Динамика сдельного дохода",
+      dropSuffix: "снижение",
+      normalPace: "В норме",
+      saveVsLossTitle: "Удержание vs Потери",
+      saveVsLossText: (costUsd, riskPct, lossUsd) =>
+        `Если не дать $${costUsd} премии (или 1 выходной), риск ухода к концу месяца ${riskPct}%. Потери при уходе: $${lossUsd}.`,
+      actionSectionTitle: "Действие по удержанию команды",
+      applyingBtn: "Сохранение…",
+      applyActionBtn: "Применить решение",
+      actions: {
+        bonus: {
+          title: "Быстрая премия (+$40)",
+          desc: "Назначить оперативную выплату самым загруженным швеям по итогам смены.",
+          costBadge: "$40 расход",
+        },
+        day_off: {
+          title: "1 выходной / ротация смены",
+          desc: "Снизить нагрузку сверхурочных часов и дать потоку поочерёдный отдых.",
+          costBadge: "Сверхуроч. -3.5 ч",
+        },
+        fix_condition: {
+          title: "Личная беседа с мастером",
+          desc: "Проверить перегрев оверлоков, настройку оборудования и условия на линии.",
+          costBadge: "Проверка условий",
+        },
+      },
+      appliedBadgePrefix: "Последнее решение:",
+      moodPulseTitle: "1-клик Пульс настроения в Telegram",
+      moodPulseSub: "В конце смены сотрудники анонимно нажимают 1 кнопку в Telegram-боте.",
+      testPulseLabel: "Тест пульса Telegram:",
+      moods: {
+        good: "Хорошо",
+        hard: "Тяжело",
+        tired: "Устали",
+      },
+      votesUnit: "голос.",
+      anonymousFeedTitle: "Анонимные отзывы",
+      noComments: "Анонимных комментариев пока нет.",
+      loadError: "Не удалось загрузить пульс команды",
+      actionSuccess: "Решение сохранено, риск потока обновлён",
+      actionError: "Не удалось сохранить решение",
+      moodSimSuccess: "Сигнал настроения из Telegram записан",
+      moodSimError: "Не удалось сохранить отзыв настроения",
+    },
+    opportunities: {
+      copyBtn: "Копировать",
+      copiedBtn: "Скопировано",
+      copiedToast: "Текст скопирован в буфер обмена",
+      skills: {
+        title: "Нужны специалисты",
+        subtitle: "Ежедневная потеря мощности из-за дефицита кадров и готовая вакансия",
+        unitsPerDay: "шт./день",
+        uzsPerDay: "сум/день",
+        loadError: "Не удалось загрузить данные по кадрам",
+        postError: "Не удалось сформировать объявление",
+        allFull: "Пока все специальности укомплектованы",
+        missingBadge: (count) => `Не хватает ${count} чел.`,
+        impactSummary: (present, required, lossPct, lostUnits, lossUzs) =>
+          `Штат: ${present}/${required} · Потеря мощности: -${lossPct}% · Убыток: ${lostUnits} шт./день (~${lossUzs} сум)`,
+        prepareBtn: "Составить вакансию",
+        preparingBtn: "Подготовка…",
+        draftTitle: "Готовый текст вакансии",
+      },
+      export: {
+        title: "Презентация для зарубежных заказчиков",
+        subtitle: "Паспорт фабрики и письмо на основе реальных показателей из базы данных",
+        passportBtn: "Паспорт фабрики (PDF)",
+        downloadingBtn: "Создание PDF…",
+        pdfSuccess: "PDF паспорт фабрики скачан",
+        pdfError: "Не удалось сформировать PDF паспорт",
+        loadError: "Не удалось загрузить показатели фабрики",
+        capacityLabel: "Суточная мощность",
+        pcsPerDay: "изд./день",
+        ordersLabel: "Активные заказы",
+        onTimeLabel: "Выполнение в срок",
+        buyerLetterTitle: "Письмо покупателю (на английском)",
+        buyerLetterSub: "Готовое обращение с подтверждёнными цифрами производства",
+      },
+      grants: {
+        title: "Гранты и программы поддержки",
+        subtitle: "Подходящие программы финансирования и субсидий для фабрики",
+        loadError: "Не удалось загрузить список грантов",
+        draftError: "Не удалось подготовить обоснование заявки",
+        empty: "Подходящих программ пока не найдено.",
+        fitBadge: "Подходит вам",
+        demoBadge: "Примерные данные, не проверено",
+        benefitLabel: "Что даёт",
+        deadlineLabel: "Срок",
+        reqLabel: "Требования",
+        verifiedLabel: "Обновлено",
+        sourceLink: "Источник",
+        draftBtn: "Написать основу заявки",
+        draftingBtn: "Подготовка…",
+        draftTitle: "Основа для заявки на грант",
+      },
+    },
   },
 
   en: {
@@ -405,6 +739,8 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
     tabs: {
       control: "Dashboard",
       floor: "Workshop Feed",
+      pulse: "Team Pulse",
+      opportunities: "Opportunities",
     },
     status: {
       RED: "At Risk",
@@ -528,6 +864,118 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
       footerHint: "Sign in with credentials configured in .env (ADMIN_USERNAME / ADMIN_PASSWORD).",
       genericError: "Sign-in failed.",
       logoutBtn: "Sign out",
+    },
+    pulse: {
+      kpiHighRisk: "High Attrition-Risk Lines",
+      linesUnit: "lines",
+      kpiSavableLoss: "Preventable Turnover Loss",
+      kpiMood: "Team Mood Today",
+      stableSuffix: "stable",
+      radarTitle: "Production Line Radar",
+      radarSub: "Fatigue & worker attrition risk score",
+      staffPresent: (present, assigned) => `${present}/${assigned} staff`,
+      riskSuffix: "risk",
+      statusStable: "Stable",
+      fatigueReasonsTitle: "Fatigue Drivers & Line Metrics",
+      overtimeLabel: "Weekly overtime",
+      hoursWeekSuffix: "hrs/wk",
+      missingWorkersLabel: "Absent workers",
+      workersUnit: "staff",
+      pieceworkLabel: "Piece-rate earnings delta",
+      dropSuffix: "lower",
+      normalPace: "Normal pace",
+      saveVsLossTitle: "Retention vs Replacement Loss",
+      saveVsLossText: (costUsd, riskPct, lossUsd) =>
+        `Without a $${costUsd} bonus (or 1 rest day) today, month-end attrition risk is ${riskPct}%. Loss if they leave: $${lossUsd}.`,
+      actionSectionTitle: "Retention Action",
+      applyingBtn: "Saving…",
+      applyActionBtn: "Apply Decision",
+      actions: {
+        bonus: {
+          title: "Spot Bonus (+$40)",
+          desc: "Award an immediate shift-end incentive to retain exhausted core operators.",
+          costBadge: "$40 cost",
+        },
+        day_off: {
+          title: "1 Day Off / Shift Rotation",
+          desc: "Cut accumulated weekly overtime stress and rotate operators safely.",
+          costBadge: "-3.5 hrs OT",
+        },
+        fix_condition: {
+          title: "1-on-1 Supervisor Check-in",
+          desc: "Service overheating overlock machines and address shop-floor conditions.",
+          costBadge: "Condition fix",
+        },
+      },
+      appliedBadgePrefix: "Latest action:",
+      moodPulseTitle: "Telegram 1-Click Mood Pulse",
+      moodPulseSub: "Operators tap 1 anonymous button in the Telegram bot at the end of each shift.",
+      testPulseLabel: "Simulate Telegram pulse:",
+      moods: {
+        good: "Good",
+        hard: "Tough",
+        tired: "Exhausted",
+      },
+      votesUnit: "votes",
+      anonymousFeedTitle: "Anonymous Comments",
+      noComments: "No anonymous comments recorded yet.",
+      loadError: "Could not load Team Pulse data",
+      actionSuccess: "Retention action applied, line risk updated",
+      actionError: "Could not save retention action",
+      moodSimSuccess: "Telegram mood pulse recorded",
+      moodSimError: "Could not record mood pulse",
+    },
+    opportunities: {
+      copyBtn: "Copy",
+      copiedBtn: "Copied",
+      copiedToast: "Copied to clipboard",
+      skills: {
+        title: "Specialists Needed",
+        subtitle: "Daily output loss from unfilled roles and instant hiring post generator",
+        unitsPerDay: "pcs/day",
+        uzsPerDay: "UZS/day",
+        loadError: "Failed to load staffing deficit",
+        postError: "Failed to generate job post",
+        allFull: "All specialist roles are currently staffed",
+        missingBadge: (count) => `${count} missing`,
+        impactSummary: (present, required, lossPct, lostUnits, lossUzs) =>
+          `Staff: ${present}/${required} · Output loss: -${lossPct}% · Impact: ${lostUnits} pcs/day (~${lossUzs} UZS)`,
+        prepareBtn: "Draft Job Post",
+        preparingBtn: "Preparing…",
+        draftTitle: "Ready-to-post Vacancy",
+      },
+      export: {
+        title: "Export & Buyer Outreach",
+        subtitle: "Live SQLite Factory Passport PDF and verified English pitch for international buyers",
+        passportBtn: "Factory Passport (PDF)",
+        downloadingBtn: "Preparing PDF…",
+        pdfSuccess: "Factory Passport PDF downloaded",
+        pdfError: "Failed to generate Factory Passport PDF",
+        loadError: "Failed to load factory brief",
+        capacityLabel: "Daily Capacity",
+        pcsPerDay: "pcs/day",
+        ordersLabel: "Active Orders",
+        onTimeLabel: "On-Schedule Rate",
+        buyerLetterTitle: "Outreach Letter to Buyer (English)",
+        buyerLetterSub: "Generated strictly from live shop-floor capacity and delivery metrics",
+      },
+      grants: {
+        title: "Grants & Support",
+        subtitle: "Sample assistance programs matched to your factory workforce and export status",
+        loadError: "Failed to load grant programs",
+        draftError: "Failed to generate application draft",
+        empty: "No matching grant programs found.",
+        fitBadge: "Fits Your Factory",
+        demoBadge: "Sample data, unverified",
+        benefitLabel: "Benefit",
+        deadlineLabel: "Deadline",
+        reqLabel: "Requirements",
+        verifiedLabel: "Checked",
+        sourceLink: "Source",
+        draftBtn: "Draft Application Basis",
+        draftingBtn: "Drafting…",
+        draftTitle: "Grant Rationale Draft",
+      },
     },
   },
 };
@@ -799,6 +1247,10 @@ const EXACT_PHRASES: Record<string, { uz?: string; ru: string; en: string }> = {
     ru: "Неверный логин или пароль.",
     en: "Invalid username or password.",
   },
+  "Serverga ulanib bo'lmadi": {
+    ru: "Не удалось подключиться к серверу",
+    en: "Could not connect to server",
+  },
   "Kod noto'g'ri yoki muddati tugagan.": {
     ru: "Неверный или просроченный код.",
     en: "Invalid or expired code.",
@@ -818,6 +1270,104 @@ const EXACT_PHRASES: Record<string, { uz?: string; ru: string; en: string }> = {
   "Chiqishda xatolik yuz berdi.": {
     ru: "Ошибка при выходе из системы.",
     en: "Sign-out failed.",
+  },
+
+  // Team Pulse dynamic strings
+  "Overlok va raspashivka": {
+    ru: "Оверлок и распошивалка",
+    en: "Overlock & coverstitch",
+  },
+  "Dazmol va qadoqlash": {
+    ru: "Утюжка и упаковка",
+    en: "Ironing & packing",
+  },
+  "Umumiy tikuv oqimi": {
+    ru: "Общий швейный поток",
+    en: "General sewing flow",
+  },
+  "Tezkor rag'bat (+$40) patok jamoasiga tayinlandi": {
+    ru: "Команде потока назначена быстрая премия (+$40)",
+    en: "Spot bonus (+$40) assigned to line team",
+  },
+  "1 kun navbatli dam va smena almashtirish tasdiqlandi": {
+    ru: "Утверждён 1 выходной по ротации и разгрузка смены",
+    en: "1 rotational rest day & shift relief approved",
+  },
+  "Usta bilan shaxsiy suhbat va mashina sozlash belgilandi": {
+    ru: "Назначена личная беседа с мастером и настройка машин",
+    en: "1-on-1 supervisor check-in & machine servicing scheduled",
+  },
+  "Overlok mashinasi qizib ketyapti": {
+    ru: "Перегревается оверлочная машина",
+    en: "Overlock machine is overheating",
+  },
+  "3 kundan beri kechqurun qolyapmiz": {
+    ru: "Уже 3 дня задерживаемся допоздна",
+    en: "Staying late for 3 days straight",
+  },
+  "3 kishi chiqmagani uchun yuklama ikki hissa oshdi": {
+    ru: "Из-за невыхода 3 человек нагрузка выросла вдвое",
+    en: "Workload doubled because 3 workers are absent",
+  },
+  "2 kundan beri qo'shimcha smenada qolib ishlayapmiz": {
+    ru: "Уже 2 дня остаёмся на дополнительную смену",
+    en: "Working extra shift overtime for 2 days",
+  },
+  "Zamok kutishda bo'sh turib qolgan vaqtlar bo'ldi": {
+    ru: "Были простои из-за ожидания молний",
+    en: "Idle waiting time for zippers",
+  },
+  "Raspashivka tezligi biroz og'irlik qilyapti": {
+    ru: "Темп на распошивалке немного даётся тяжело",
+    en: "Coverstitch pace feels slightly heavy",
+  },
+  "Dazmol stoli oldida tayyor kiyim yig'ilib qoldi": {
+    ru: "У стола утюжки накопились готовые изделия",
+    en: "Finished garments piled up near ironing table",
+  },
+  "Ish rejimi barqaror, smena vaqtida yopilyapti": {
+    ru: "Режим работы стабильный, смена закрывается вовремя",
+    en: "Shift pace is steady, closing on time",
+  },
+  "Mato va furnitura uzluksiz kelyapti": {
+    ru: "Ткань и фурнитура поступают бесперебойно",
+    en: "Fabric and trims arrive without delays",
+  },
+  "Tushlik va tanaffus vaqti joyida": {
+    ru: "Обед и перерывы организованы нормально",
+    en: "Lunch and break schedules are well managed",
+  },
+  "Buyurtma rejasi bo'yicha tinch ishlayapmiz": {
+    ru: "Работаем спокойно по плану заказа",
+    en: "Working smoothly on order schedule",
+  },
+  "Yangi shogirdlar ham me'yorga tushdi": {
+    ru: "Новые ученики уже вышли на норму",
+    en: "New apprentices are now up to pace",
+  },
+  "Bugungi smena yengil o'tdi, kayfiyat yaxshi": {
+    ru: "Сегодняшняя смена прошла легко, настрой хороший",
+    en: "Today's shift went smoothly, morale is good",
+  },
+  "Uskuna va mato joyida, ishbay daromad yaxshi chiqdi": {
+    ru: "Оборудование и ткань в порядке, сдельная оплата хорошая",
+    en: "Machines and fabric ready, piece-rate pay looks good",
+  },
+  "Bugun sur'at ancha baland, biroz qiyinroq bo'ldi": {
+    ru: "Сегодня темп высокий, было немного тяжело",
+    en: "Pace was very intense today, slightly tough",
+  },
+  "Bitta mashinani sozlab berishsa tezlik qaytadi": {
+    ru: "Если поднастроят одну машину, темп вернётся",
+    en: "Once one machine is tuned, speed will recover",
+  },
+  "Smena cho'zilib ketdi, qo'shimcha dam kerak": {
+    ru: "Смена затянулась, нужен дополнительный отдых",
+    en: "Shift stretched too long, extra rest needed",
+  },
+  "Overlok mashinasi qizib ketyapti, charchoq sezilyapti": {
+    ru: "Оверлок перегревается, чувствуется усталость",
+    en: "Overlock machine is overheating, fatigue building up",
   },
 };
 

@@ -22,6 +22,7 @@ import {
 } from "./features/textile/api";
 import { FloorReportView } from "./features/textile/components/brigadir/FloorReportView";
 import { HomeView } from "./features/textile/components/overview/HomeView";
+import { OpportunitiesView } from "./features/opportunities/components/OpportunitiesView";
 import type {
   DashboardData,
   DashboardViewState,
@@ -31,7 +32,7 @@ import type {
 } from "./features/textile/types";
 import type { Lang } from "./i18n/translations";
 
-type SimpleTab = "control" | "floor";
+type SimpleTab = "control" | "floor" | "opportunities";
 
 const LANG_OPTIONS: ReadonlyArray<{ code: Lang; label: string }> = [
   { code: "uz", label: "UZ" },
@@ -44,7 +45,12 @@ function readInitialUrlState(): { tab: SimpleTab; orderId: string } {
   const rawTab = params.get("tab");
   const rawOrder = params.get("order")?.trim();
   return {
-    tab: rawTab === "floor" || rawTab === "brigadir" ? "floor" : "control",
+    tab:
+      rawTab === "opportunities"
+        ? "opportunities"
+        : rawTab === "floor" || rawTab === "brigadir"
+          ? "floor"
+          : "control",
     orderId: rawOrder || "NMN-2401",
   };
 }
@@ -124,7 +130,8 @@ export function App(): React.JSX.Element {
           kind: "unauthenticated",
           status: {
             authenticated: false,
-            authConfigured: false,
+            authConfigured: true,
+            backendUnavailable: true,
             user: null,
             botUsername: null,
             botLink: null,
@@ -288,12 +295,13 @@ export function App(): React.JSX.Element {
       <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E2E8F0]">
         <div className="w-full max-w-7xl mx-auto px-6 h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0 shrink-0">
-            <span
-              aria-hidden="true"
-              className="bg-[#10B981] text-white rounded-lg w-9 h-9 flex items-center justify-center font-bold text-base shrink-0"
-            >
-              T
-            </span>
+            <img
+              src="/logo.png?v=2"
+              alt={t.appName}
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-lg border border-[#E2E8F0] bg-white object-contain p-0.5 shrink-0"
+            />
             <div className="min-w-0">
               <h1 className="text-[15px] font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
                 {t.appName}
@@ -313,11 +321,10 @@ export function App(): React.JSX.Element {
               type="button"
               aria-current={tab === "control" ? "page" : undefined}
               onClick={() => setTab("control")}
-              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-                tab === "control"
-                  ? "bg-[#10B981] text-white shadow-xs"
-                  : "text-[#475569] hover:text-[#0F172A]"
-              }`}
+              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "control"
+                ? "bg-[#10B981] text-white shadow-xs"
+                : "text-[#475569] hover:text-[#0F172A]"
+                }`}
             >
               {t.tabs.control}
             </button>
@@ -325,22 +332,31 @@ export function App(): React.JSX.Element {
               type="button"
               aria-current={tab === "floor" ? "page" : undefined}
               onClick={() => setTab("floor")}
-              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                tab === "floor"
-                  ? "bg-[#10B981] text-white shadow-xs"
-                  : "text-[#475569] hover:text-[#0F172A]"
-              }`}
+              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${tab === "floor"
+                ? "bg-[#10B981] text-white shadow-xs"
+                : "text-[#475569] hover:text-[#0F172A]"
+                }`}
             >
               <span>{t.tabs.floor}</span>
               <span
-                className={`min-w-[20px] text-center px-1.5 py-0.5 rounded text-[11px] font-medium tabular-nums ${
-                  tab === "floor"
-                    ? "bg-white/20 text-white"
-                    : "bg-[#E2E8F0] text-[#475569]"
-                }`}
+                className={`min-w-[20px] text-center px-1.5 py-0.5 rounded text-[11px] font-medium tabular-nums ${tab === "floor"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#E2E8F0] text-[#475569]"
+                  }`}
               >
                 {activeData ? activeData.recentReports.length : 0}
               </span>
+            </button>
+            <button
+              type="button"
+              aria-current={tab === "opportunities" ? "page" : undefined}
+              onClick={() => setTab("opportunities")}
+              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "opportunities"
+                ? "bg-[#10B981] text-white shadow-xs"
+                : "text-[#475569] hover:text-[#0F172A]"
+                }`}
+            >
+              {t.tabs.opportunities}
             </button>
           </nav>
 
@@ -372,11 +388,10 @@ export function App(): React.JSX.Element {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => setLang(opt.code)}
-                    className={`font-medium text-xs px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors duration-150 ${
-                      isActive
-                        ? "bg-[#10B981] text-white shadow-xs"
-                        : "text-[#64748B] hover:text-[#0F172A]"
-                    }`}
+                    className={`font-medium text-xs px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors duration-150 ${isActive
+                      ? "bg-[#10B981] text-white shadow-xs"
+                      : "text-[#64748B] hover:text-[#0F172A]"
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -404,14 +419,16 @@ export function App(): React.JSX.Element {
         tabIndex={-1}
         className="flex-1 w-full max-w-7xl mx-auto px-6 py-6 scroll-mt-20 outline-none"
       >
-        {viewState.kind === "loading" && (
+        {tab === "opportunities" && <OpportunitiesView onNotice={pushToast} />}
+
+        {tab !== "opportunities" && viewState.kind === "loading" && (
           <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs py-24 flex items-center justify-center gap-3 text-sm font-medium text-[#64748B]">
             <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-[#10B981]" />
             <span>{t.loading}</span>
           </div>
         )}
 
-        {viewState.kind === "error" && (
+        {tab !== "opportunities" && viewState.kind === "error" && (
           <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs py-16 flex flex-col items-center justify-center gap-3 text-center px-6">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-xavf">
               <AlertCircle aria-hidden="true" className="h-4 w-4" />
@@ -497,13 +514,12 @@ export function App(): React.JSX.Element {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed left-4 right-4 sm:left-auto sm:right-5 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 sm:max-w-sm rounded-lg border px-4 py-3 text-xs font-semibold flex items-center gap-2.5 shadow-md animate-toast-in ${
-            toast.tone === "warning"
-              ? "bg-diqqat-och border-diqqat-chegara text-diqqat"
-              : toast.tone === "success"
-                ? "bg-joyida-och border-joyida-chegara text-joyida"
-                : "bg-mato border-ip text-siyoh"
-          }`}
+          className={`fixed left-4 right-4 sm:left-auto sm:right-5 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 sm:max-w-sm rounded-lg border px-4 py-3 text-xs font-semibold flex items-center gap-2.5 shadow-md animate-toast-in ${toast.tone === "warning"
+            ? "bg-diqqat-och border-diqqat-chegara text-diqqat"
+            : toast.tone === "success"
+              ? "bg-joyida-och border-joyida-chegara text-joyida"
+              : "bg-mato border-ip text-siyoh"
+            }`}
         >
           {toast.tone === "warning" ? (
             <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />

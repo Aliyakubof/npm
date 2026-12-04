@@ -5,6 +5,12 @@ import type {
   DashboardData,
   DemoPreset,
   ParsedReport,
+  PulseActionResult,
+  PulseActionType,
+  PulseData,
+  PulseMoodComment,
+  PulseMoodSummary,
+  PulseMoodType,
   SimulationResult,
   SkillLoadItem,
   StoredReportItem,
@@ -429,5 +435,121 @@ export function adaptTelegramSync(raw: RawTelegramSyncResponse): TelegramSyncRes
     reportsIngested: raw.reports_ingested,
     replySentCount: raw.reply_sent_count,
     statusNoteUz: raw.status_note_uz,
+  };
+}
+
+interface RawPulseMoodComment {
+  id: number;
+  line_id: string;
+  mood: PulseMoodType;
+  comment_uz: string;
+  created_at: string;
+}
+
+interface RawPulseMoodSummary {
+  good: number;
+  hard: number;
+  tired: number;
+  total_votes: number;
+  stability_pct: number;
+  comments: RawPulseMoodComment[];
+}
+
+export interface RawPulseResponse {
+  kpi: {
+    high_risk_lines: number;
+    total_lines: number;
+    savable_turnover_loss_usd: number;
+    team_mood_pct: number;
+  };
+  lines: Array<{
+    line_id: string;
+    order_id: string;
+    product_name: string;
+    skill_focus_uz: string;
+    present_workers: number;
+    assigned_workers: number;
+    missing_workers: number;
+    overtime_hours_week: number;
+    piecework_drop_pct: number;
+    risk_score: number;
+    status: "RED" | "YELLOW" | "GREEN";
+    retention_cost_usd: number;
+    turnover_loss_usd: number;
+    last_action_type: string;
+    last_action_note_uz: string;
+    mood_summary: RawPulseMoodSummary;
+  }>;
+  mood_summary: RawPulseMoodSummary;
+  recent_comments: RawPulseMoodComment[];
+}
+
+export interface RawPulseActionResponse {
+  applied: boolean;
+  line_id: string;
+  action_type: PulseActionType;
+  note_uz: string;
+  pulse: RawPulseResponse;
+}
+
+function mapPulseComment(raw: RawPulseMoodComment): PulseMoodComment {
+  return {
+    id: raw.id,
+    lineId: raw.line_id,
+    mood: raw.mood,
+    commentUz: raw.comment_uz,
+    createdAt: raw.created_at,
+  };
+}
+
+function mapPulseMoodSummary(raw: RawPulseMoodSummary): PulseMoodSummary {
+  return {
+    good: raw.good,
+    hard: raw.hard,
+    tired: raw.tired,
+    totalVotes: raw.total_votes,
+    stabilityPct: raw.stability_pct,
+    comments: raw.comments.map(mapPulseComment),
+  };
+}
+
+export function adaptPulseResponse(raw: RawPulseResponse): PulseData {
+  return {
+    kpi: {
+      highRiskLines: raw.kpi.high_risk_lines,
+      totalLines: raw.kpi.total_lines,
+      savableTurnoverLossUsd: raw.kpi.savable_turnover_loss_usd,
+      teamMoodPct: raw.kpi.team_mood_pct,
+    },
+    lines: raw.lines.map((item) => ({
+      lineId: item.line_id,
+      orderId: item.order_id,
+      productName: item.product_name,
+      skillFocusUz: item.skill_focus_uz,
+      presentWorkers: item.present_workers,
+      assignedWorkers: item.assigned_workers,
+      missingWorkers: item.missing_workers,
+      overtimeHoursWeek: item.overtime_hours_week,
+      pieceworkDropPct: item.piecework_drop_pct,
+      riskScore: item.risk_score,
+      status: item.status,
+      retentionCostUsd: item.retention_cost_usd,
+      turnoverLossUsd: item.turnover_loss_usd,
+      lastActionType: item.last_action_type,
+      lastActionNoteUz: item.last_action_note_uz,
+      moodSummary: mapPulseMoodSummary(item.mood_summary),
+    })),
+    moodSummary: mapPulseMoodSummary(raw.mood_summary),
+    recentComments: raw.recent_comments.map(mapPulseComment),
+  };
+}
+
+export function adaptPulseActionResponse(raw: RawPulseActionResponse): PulseActionResult {
+  return {
+    applied: raw.applied,
+    lineId: raw.line_id,
+    actionType: raw.action_type,
+    noteUz: raw.note_uz,
+    pulse: adaptPulseResponse(raw.pulse),
   };
 }

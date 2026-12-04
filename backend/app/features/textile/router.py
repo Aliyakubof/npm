@@ -11,6 +11,10 @@ from app.features.textile.schemas import (
     DemoPreset,
     IngestRequest,
     IngestResponse,
+    PulseActionRequest,
+    PulseActionResponse,
+    PulseMoodSimRequest,
+    PulseResponse,
     SimulationRequest,
     SimulationResponse,
     TelegramStatusResponse,
@@ -18,14 +22,17 @@ from app.features.textile.schemas import (
     TextileArtifactResponse,
 )
 from app.features.textile.service import (
+    apply_pulse_action,
     apply_what_if_decision,
     export_pdf_report,
     export_pitch_deck,
     get_dashboard,
+    get_pulse,
     ingest_report,
     list_presets,
     reset_textile_demo,
     resolve_textile_artifact,
+    simulate_pulse_mood,
     simulate_what_if,
 )
 from app.features.textile.telegram_bridge import (
@@ -144,3 +151,27 @@ async def api_textile_download_artifact(artifact_name: str) -> FileResponse:
         raise HTTPException(status_code=404, detail=f"Unknown textile artifact: {artifact_name}")
     path, media_type, filename = resolved
     return FileResponse(path=path, media_type=media_type, filename=filename)
+
+
+@router.get("/pulse", response_model=PulseResponse)
+async def api_textile_pulse() -> PulseResponse:
+    """Return Team Pulse burnout & turnover radar coupled with live orders and overtime."""
+    return get_pulse()
+
+
+@router.post("/pulse/action", response_model=PulseActionResponse)
+async def api_textile_pulse_action(payload: PulseActionRequest) -> PulseActionResponse:
+    """Apply manager retention intervention (bonus, day_off, fix_condition) to a line."""
+    try:
+        return apply_pulse_action(payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/pulse/mood-sim", response_model=PulseResponse)
+async def api_textile_pulse_mood_sim(payload: PulseMoodSimRequest) -> PulseResponse:
+    """Simulate a 1-click Telegram shift mood response (good/hard/tired) offline."""
+    try:
+        return simulate_pulse_mood(payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

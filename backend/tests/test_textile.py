@@ -10,14 +10,23 @@ from pypdf import PdfReader
 from app.core.db import init_db
 from app.features.textile.dataset import DEMO_PRESETS
 from app.features.textile.repository import seed_textile_data
-from app.features.textile.schemas import IngestRequest, SimulationRequest
+from app.features.textile.schemas import (
+    IngestRequest,
+    PulseActionRequest,
+    PulseMoodSimRequest,
+    SimulationRequest,
+)
 from app.features.textile.service import (
+    apply_pulse_action,
+    apply_what_if_decision,
     export_pdf_report,
     export_pitch_deck,
     get_dashboard,
+    get_pulse,
     ingest_report,
     reset_textile_demo,
     resolve_textile_artifact,
+    simulate_pulse_mood,
     simulate_what_if,
 )
 
@@ -285,6 +294,37 @@ def test_telegram_rejects_raw_voice_and_accepts_dictated_text_for_manager(
         and "Platformada ham yangilandi." in txt
         for cid, txt in sent_messages
     )
+
+
+def test_team_pulse_radar_overtime_coupling_action_and_mood_sim(isolated_textile_env: Path) -> None:
+    initial = get_pulse()
+    assert initial.kpi.total_lines == 8
+    assert initial.kpi.high_risk_lines >= 2
+    assert initial.kpi.savable_turnover_loss_usd > 1500.0
+    assert initial.mood_summary.total_votes > 0
+    assert len(initial.recent_comments) > 0
+
+    line_4_before = next(line for line in initial.lines if line.line_id == "4-patok")
+    apply_what_if_decision(SimulationRequest(order_id="NMN-2403", overtime_hours=3.0))
+    after_overtime = get_pulse()
+    line_4_after = next(line for line in after_overtime.lines if line.line_id == "4-patok")
+    assert line_4_after.overtime_hours_week > line_4_before.overtime_hours_week
+    assert line_4_after.risk_score > line_4_before.risk_score
+
+    line_3_before = next(line for line in after_overtime.lines if line.line_id == "3-patok")
+    action_res = apply_pulse_action(PulseActionRequest(line_id="3-patok", action_type="bonus"))
+    assert action_res.applied is True
+    line_3_after = next(line for line in action_res.pulse.lines if line.line_id == "3-patok")
+    assert line_3_after.risk_score < line_3_before.risk_score
+    assert line_3_after.last_action_type == "bonus"
+
+    before_tired = action_res.pulse.mood_summary.tired
+    after_mood = simulate_pulse_mood(
+        PulseMoodSimRequest(line_id="1-liniya", mood="tired", comment_uz="")
+    )
+    assert after_mood.mood_summary.tired == before_tired + 1
+    assert after_mood.recent_comments[0].line_id == "1-liniya"
+    assert after_mood.recent_comments[0].mood == "tired"
 
 
 

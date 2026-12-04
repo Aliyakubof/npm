@@ -15,6 +15,7 @@ from app.features.textile.artifacts import (
 from app.features.textile.dataset import (
     DEMO_PRESETS,
     FACTORY_NAME,
+    SIMULATED_MOOD_COMMENTS,
     SUBCONTRACTOR_PARTNERS,
     USD_TO_UZS,
 )
@@ -27,13 +28,18 @@ from app.features.textile.engine import (
     detect_balance_alerts,
     simulate_intervention_math,
 )
+from app.features.textile.pulse import compute_pulse_snapshot
 from app.features.textile.repository import (
     apply_order_intervention,
     apply_parsed_report,
+    apply_pulse_action_db,
     fetch_all_orders,
     fetch_all_skills,
     fetch_order_by_id,
+    fetch_pulse_moods,
+    fetch_pulse_states,
     fetch_recent_reports,
+    insert_pulse_mood,
     seed_textile_data,
 )
 from app.features.textile.schemas import (
@@ -44,6 +50,10 @@ from app.features.textile.schemas import (
     IngestResponse,
     InputChannel,
     ParsedBrigadirReport,
+    PulseActionRequest,
+    PulseActionResponse,
+    PulseMoodSimRequest,
+    PulseResponse,
     RuntimeTelemetry,
     SimulationRequest,
     SimulationResponse,
@@ -270,3 +280,48 @@ def resolve_textile_artifact(artifact_name: str) -> tuple[Path, str, str] | None
         else:
             export_pdf_report()
     return path, media_type, filename
+
+
+def get_pulse() -> PulseResponse:
+    """Compute per-line turnover radar synced with orders, overtime, and shift moods."""
+    raw_orders = fetch_all_orders()
+    if not raw_orders:
+        seed_textile_data(reset=False)
+        raw_orders = fetch_all_orders()
+    orders = [compute_order_summary(r) for r in raw_orders]
+    pulse_states = fetch_pulse_states()
+    if not pulse_states:
+        seed_textile_data(reset=False)
+        pulse_states = fetch_pulse_states()
+    mood_rows = fetch_pulse_moods(limit=80)
+    return compute_pulse_snapshot(orders, pulse_states, mood_rows)
+
+
+def apply_pulse_action(req: PulseActionRequest) -> PulseActionResponse:
+    """Persist retention action (bonus, day_off, fix_condition) and return refreshed pulse."""
+    applied, note_uz = apply_pulse_action_db(req.line_id, req.action_type)
+    if not applied:
+        raise KeyError(f"Patok topilmadi: {req.line_id}")
+    return PulseActionResponse(
+        applied=True,
+        line_id=req.line_id,
+        action_type=req.action_type,
+        note_uz=note_uz,
+        pulse=get_pulse(),
+    )
+
+
+def simulate_pulse_mood(req: PulseMoodSimRequest) -> PulseResponse:
+    """Insert a 1-click Telegram shift mood response into SQLite and recalculate pulse."""
+    raw_orders = fetch_all_orders()
+    if not any(str(r["line_id"]) == req.line_id for r in raw_orders):
+        raise KeyError(f"Patok topilmadi: {req.line_id}")
+
+    comment = req.comment_uz.strip()
+    if not comment:
+        pool = SIMULATED_MOOD_COMMENTS.get(req.mood, [])
+        existing_cnt = len(fetch_pulse_moods(limit=80))
+        comment = pool[existing_cnt % len(pool)] if pool else ""
+
+    insert_pulse_mood(req.line_id, req.mood, comment)
+    return get_pulse()
