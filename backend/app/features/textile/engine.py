@@ -145,9 +145,9 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
                     discrepancy_qty=order.balance_discrepancy_qty,
                     financial_impact_usd=impact,
                     message_uz=(
-                        f"{order.line_id} ({order.order_id}): Tikish ({order.sewn_qty}) bilan "
-                        f"OTK+Brak ({order.qc_passed_qty + order.defect_qty}) o'rtasida "
-                        f"{order.balance_discrepancy_qty} dona nomuvofiqlik (yashirin brak yoki pripiska) aniqlandi!"
+                        f"{order.line_id} ({order.order_id}) da hisob chiqmayapti: tikuvchilar {order.sewn_qty} ta "
+                        f"tikdik degan, lekin OTK va brak bilan jami {order.qc_passed_qty + order.defect_qty} ta chiqdi — "
+                        f"{order.balance_discrepancy_qty} ta kiyim qayerda? (Yashirin brak yoki qo'shib yozilgan!)"
                     ),
                 )
             )
@@ -164,8 +164,8 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
                     discrepancy_qty=diff,
                     financial_impact_usd=round(diff * unit_val * 0.5, 2),
                     message_uz=(
-                        f"{order.line_id} ({order.order_id}): Tikilgan son ({order.sewn_qty}) "
-                        f"bichilgan sondan ({order.cut_qty}) {diff} donaga ortiq — kroy hisobi xato!"
+                        f"{order.line_id} ({order.order_id}): bichilgan matodan ({order.cut_qty} ta) "
+                        f"ko'ra tikilgani ({order.sewn_qty} ta) {diff} taga ko'p chiqyapti — bichish hisobini tekshiring!"
                     ),
                 )
             )
@@ -181,8 +181,8 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
                     discrepancy_qty=min(order.remaining_qty, 180),
                     financial_impact_usd=order.penalty_risk_usd,
                     message_uz=(
-                        f"{order.line_id} ({order.order_id}): Xomashyo/furnitura to'sig'i — "
-                        f"{order.blocker_reason}. Kechikish xavfi: {order.projected_delay_days} kun."
+                        f"{order.line_id} ({order.order_id}) to'xtab qolish xavfida: "
+                        f"{order.blocker_reason}. Agar tezlashmasa {order.projected_delay_days} kun kechikadi."
                     ),
                 )
             )
@@ -199,8 +199,8 @@ def detect_balance_alerts(orders: list[OrderSummary]) -> list[BalanceAlert]:
                     discrepancy_qty=packing_backlog,
                     financial_impact_usd=round(order.penalty_risk_usd * 0.5, 2),
                     message_uz=(
-                        f"{order.line_id} ({order.order_id}): OTK dan o'tgan {packing_backlog} dona "
-                        "mahsulot dazmol va qadoqlash stolida to'planib qolgan."
+                        f"{order.line_id} ({order.order_id}): tayyor bo'lgan {packing_backlog} ta kiyim "
+                        "dazmol va qadoqlash stolida qolib ketgan — qadoqlovchi yetmayapti."
                     ),
                 )
             )
@@ -246,10 +246,10 @@ def compute_cashflow_30d(
     override_order: optional (order_id, new_delay_days, new_penalty_usd) for What-If simulation.
     """
     week_labels = [
-        "1-hafta (4–10 dek)",
-        "2-hafta (11–17 dek · Oylik)",
-        "3-hafta (18–24 dek)",
-        "4-hafta (25–31 dek · Oylik)",
+        "1-hafta (4–10 dekabr)",
+        "2-hafta (11–17 dek · Oylik kuni)",
+        "3-hafta (18–24 dekabr)",
+        "4-hafta (25–31 dek · Oylik kuni)",
     ]
     planned_inflow = [0.0, 0.0, 0.0, 0.0]
     projected_inflow = [0.0, 0.0, 0.0, 0.0]
@@ -406,11 +406,11 @@ def build_costed_scenarios(
     return [
         ActionScenario(
             scenario_id="REALLOCATE",
-            title_uz="1-liniyadan (Yashil) overlokchilarni vaqtincha ko'chirish",
+            title_uz="1-liniyadan yordamga tikuvchi o'tkazish (eng arzon yo'l)",
             description_uz=(
-                f"Bo'sh quvvatga ega 1-liniyadan {p_realloc.extra_overlock} ta overlokchi va "
-                f"{p_realloc.extra_raspashivka} ta raspashivkachini {order.line_id} ga o'tkazish "
-                f"(+1.5 soat smena). Kechikish {res_re['days_saved']} kunga qisqaradi."
+                f"Ishi bemalol ketayotgan 1-liniyadan {p_realloc.extra_overlock} ta overlokchi va "
+                f"{p_realloc.extra_raspashivka} ta raspashivkachini {order.line_id} ga yordamga qo'yish "
+                f"(+1.5 soat ishlash). Buyurtma {res_re['days_saved']} kun tezroq bitadi."
             ),
             extra_cost_usd=res_re["intervention_cost_usd"],
             penalty_saved_usd=res_re["penalty_saved_usd"],
@@ -420,11 +420,11 @@ def build_costed_scenarios(
         ),
         ActionScenario(
             scenario_id="OVERTIME",
-            title_uz="Qo'shimcha smena (+3.5 soat) + tezkor OTK nazorati",
+            title_uz="Kechqurun +3.5 soat qo'shimcha ishlash (smena uzaytirish)",
             description_uz=(
-                f"{order.line_id} da {order.deadline_days} kun davomida +3.5 soatlik kechki smena "
-                f"ochish va OTK balans nazoratini kuchaytirish. Xarajat: ${res_ot['intervention_cost_usd']:.0f} "
-                f"evaziga ${res_ot['penalty_saved_usd']:.0f} jarima saqlanadi."
+                f"{order.line_id} jamoasi {order.deadline_days} kun kechqurun 3.5 soat ko'proq ishlaydi "
+                f"va OTK har kuni sanab boradi. ${res_ot['intervention_cost_usd']:.0f} sarflab, "
+                f"${res_ot['penalty_saved_usd']:.0f} jarimadan qutulasiz."
             ),
             extra_cost_usd=res_ot["intervention_cost_usd"],
             penalty_saved_usd=res_ot["penalty_saved_usd"],
@@ -434,10 +434,10 @@ def build_costed_scenarios(
         ),
         ActionScenario(
             scenario_id="SUBCONTRACT",
-            title_uz="Tasdiqlangan Klaster subpudrat sexiga qism berish",
+            title_uz="Bir qismini ishonchli hamkor sexga berish",
             description_uz=(
-                f"Chortoq/Kosonsoy tasdiqlangan hamkor sexiga {sub_qty} dona qismni yopiq kooperatsiya "
-                f"orqali yo'naltirish (AQL 2.5 nazorati). {res_sub['days_saved']} kun yutiladi."
+                f"O'zimiz tekshirgan Chortoq/Kosonsoy hamkor sexiga {sub_qty} ta kiyimni tikishga berish "
+                f"(sifat 98%+). Shu bilan {res_sub['days_saved']} kun vaqt yutasiz."
             ),
             extra_cost_usd=res_sub["intervention_cost_usd"],
             penalty_saved_usd=res_sub["penalty_saved_usd"],

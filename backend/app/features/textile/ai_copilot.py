@@ -117,12 +117,15 @@ def _deterministic_parse_report(
 
     cut_delta = _extract_number_near(
         text,
-        (r"(\d{2,4})\s*(?:ta\s+)?(?:[a-z']+\s+)?(?:bichildi|kroy)", r"kroy[:\s]+(\d{2,4})"),
+        (
+            r"(\d{2,4})\s*(?:ta\s+)?(?:[a-z']+\s+)?(?:bichildi|bichdik|bichib|kroy)",
+            r"kroy[:\s]+(\d{2,4})",
+        ),
     )
     sewn_delta = _extract_number_near(
         text,
         (
-            r"(\d{2,4})\s*(?:ta\s+)?(?:[a-z0-9'\-]+\s+){0,2}(?:tikildi|tayyor)",
+            r"(\d{2,4})\s*(?:ta\s+)?(?:[a-z0-9'\-]+\s+){0,2}(?:tikildi|tikdik|tikib|tayyor|bitdi)",
             r"tikish[:\s]+(\d{2,4})",
         ),
     )
@@ -137,13 +140,16 @@ def _deterministic_parse_report(
     defect_delta = _extract_number_near(
         text,
         (
-            r"(\d{1,3})\s*(?:ta\s+)?(?:[a-z']+\s+)?(?:brak|peredelka|qayta)",
+            r"(\d{1,3})\s*(?:ta\s+|tasi\s+)?(?:[a-z']+\s+)?(?:brak|peredelka|qayta)",
             r"brak[:\s]+(\d{1,3})",
         ),
     )
     packed_delta = _extract_number_near(
         text,
-        (r"(\d{2,4})\s*(?:ta\s+)?(?:qadoqlandi|upakovka)", r"qadoq[:\s]+(\d{2,4})"),
+        (
+            r"(\d{2,4})\s*(?:ta\s+)?(?:qadoqlandi|qadoqladik|upakovka)",
+            r"qadoq[:\s]+(\d{2,4})",
+        ),
     )
     absent_overlock = _extract_number_near(
         text,
@@ -166,15 +172,15 @@ def _deterministic_parse_report(
 
     blockers: list[str] = []
     if "zamok" in lower:
-        blockers.append("Zamok (furnitura) tugagan")
+        blockers.append("Zamok tugab qolgan")
     if "mato" in lower or "krasilka" in lower or "ribana" in lower:
-        blockers.append("Mato/ribana yetkazilishi kechikmoqda")
+        blockers.append("Mato yetkazib kelish kechikyapti")
     if "dazmol" in lower:
-        blockers.append("Dazmol va qadoqlash stoli to'lib qolgan")
+        blockers.append("Dazmol va qadoqlash stolida kiyim yig'ilib qolgan")
     if absent_overlock > 0:
-        blockers.append(f"{absent_overlock} ta overlokchi kelmadi")
+        blockers.append(f"{absent_overlock} ta overlokchi ishga kelmadi")
     if absent_rasp > 0:
-        blockers.append(f"{absent_rasp} ta raspashivkachi kelmadi")
+        blockers.append(f"{absent_rasp} ta raspashivkachi ishga kelmadi")
     blocker_reason = "; ".join(blockers)
 
     detected_jargon = [kw for kw in JARGON_KEYWORDS if kw in lower]
@@ -189,12 +195,12 @@ def _deterministic_parse_report(
     discrepancy_note = ""
     if sewn_delta > qc_delta + defect_delta + 15:
         gap = sewn_delta - (qc_delta + defect_delta)
-        discrepancy_note = f" Diqqat: {gap} dona OTK balans farqi (pripiska/yashirin brak) qayd etildi!"
+        discrepancy_note = f" Diqqat: {gap} ta kiyim hisobda chiqmayapti (yashirin brak yoki qo'shib yozilgan bo'lishi mumkin)!"
 
     piece_earned_fmt = f"{piece_earned:,}".replace(",", " ")
     summary_uz = (
-        f"{line_id} ({order_id}): {sewn_delta} ta tikildi, {qc_delta} ta OTK o'tdi, "
-        f"{defect_delta} ta brak. Brigadir sdelniy hisobi: {piece_earned_fmt} so'm.{discrepancy_note}"
+        f"{line_id} ({order_id}): {sewn_delta} ta tikildi, shundan {qc_delta} tasi OTKdan o'tdi, "
+        f"{defect_delta} tasi brak. Bugungi ishbay haqi: {piece_earned_fmt} so'm.{discrepancy_note}"
     )
 
     parsed = ParsedBrigadirReport(
@@ -225,15 +231,15 @@ def _call_gemini_parse(
     settings = get_settings()
     client = _create_genai_client()
     prompt = (
-        "Siz O'zbekiston (Namangan) tekstil fabrikasi uchun AI Operatsion Kopilot parserisiz. "
-        "Brigadirning shovqinli ovozli xabari, qisqa Telegram matni yoki qo'lyozma smena daftari rasmidan "
-        "qat'iy JSON ajratib oling.\n"
-        "Jargon lug'ati: patok/liniya = tikuv liniyasi, kroy = bichish, peredelka = qayta tikish/brak, "
-        "zamok/ribana = furnitura/xomashyo to'sig'i, sdelniy = ishbay haq.\n"
-        f"Mavjud buyurtmalar ro'yxati:\n{orders_catalog_text}\n\n"
-        f"Yuboruvchi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Ovoz yoki daftar rasmi]'}\n"
-        "Eslatma: summary_uz ni o'zbek tilida 1-2 lo'nda gap bilan yozing. "
-        "Agar tikish soni OTK+brak dan katta bo'lsa, albatta sonlarni aniq saqlang (tuzatmang)."
+        "Siz Namangandagi tikuv fabrikasi rahbarining oddiy, tushunarli tilda gaplashadigan aqlli yordamchisisiz. "
+        "Brigadir yuborgan ovozli xabar, Telegram yozuvi yoki smena daftari rasmidan aniq raqamlarni JSON qilib chiqaring.\n"
+        "Sex so'zlari: patok/liniya = tikuv qatori, kroy = bichish, peredelka = qayta tikish/brak, "
+        "zamok/ribana = furnitura/mato to'sig'i, sdelniy = ishbay pul.\n"
+        f"Mavjud buyurtmalar:\n{orders_catalog_text}\n\n"
+        f"Kim yubordi: {req.sender_name}\nKanal: {req.channel}\nXabar: {req.message_text or '[Ovoz yoki daftar rasmi]'}\n"
+        "MUHIM USLUB QOIDASI: summary_uz ni rasmiy idoraviy tilda EMAS, oddiy odam tushunadigan jonli o'zbek tilida "
+        "1-2 qisqa gap qilib yozing ('nomuvofiqlik', 'qayd etildi', 'tuzilmali' kabi quruq so'zlarni ISHLATMANG!). "
+        "Agar tikilgan son OTK+brakdan ko'p bo'lsa, sonlarni o'zgartirmang va nechta kiyim chiqmayotganini ochiq ayting."
     )
 
     if settings.gemini_use_vertexai:
@@ -340,39 +346,41 @@ def generate_simulation_advice_uz(
         cost = sim_math["intervention_cost_usd"]
         days = sim_math["days_saved"]
         after_st = sim_math["after_status"]
+        status_word = "vaqtida ulguradi (Yashil)" if after_st == "GREEN" else (
+            "xavf ancha kamayadi (Sariq)" if after_st == "YELLOW" else "hali kechikish bor (Qizil)"
+        )
         if net > 0:
             msg = (
-                f"Tavsiya MA'QUL: {order.order_id} ({order.line_id}) bo'yicha tanlangan chora "
-                f"kechikishni {days} kunga qisqartirib, holatni {order.status} → {after_st} ga o'tkazadi. "
-                f"${cost:.0f} xarajat evaziga ${saved:.0f} jarima saqlanadi (sof foyda: +${net:.0f})."
+                f"Zo'r yechim! {order.line_id} dagi {order.product_name.lower()} buyurtmasi {days} kun tezroq "
+                f"bitadi va {status_word}. ${cost:.0f} sarflab, ${saved:.0f} jarimadan qutulasiz — "
+                f"yonimizda +${net:.0f} sof foyda qoladi."
             )
         elif days > 0:
             msg = (
-                f"Qisman samara: {days} kun yutiladi, lekin aralashuv xarajati (${cost:.0f}) jarima "
-                f"tejovidan (${saved:.0f}) yuqori. Yaxshiroq variant sifatida '{scenarios[0].title_uz}' "
-                "ssenariysini ko'rib chiqing."
+                f"Buyurtma {days} kun tezlashadi, lekin qo'shimcha xarajat (${cost:.0f}) jarimadan "
+                f"(${saved:.0f}) qimmat tushyapti. Yaxshisi '{scenarios[0].title_uz}' yo'lini sinab ko'ring."
             )
         else:
             msg = (
-                f"{order.order_id} uchun parametrlar hali kechikishni kamaytirmadi. "
-                f"'{scenarios[0].title_uz}' tugmasini bosib 1 klikda optimal ssenariyni qo'llang."
+                f"Hozirgi sozlamalar bilan buyurtma hali tezlashmadi. "
+                f"Eng foydali yo'l sifatida '{scenarios[0].title_uz}' tugmasini bosib ko'ring."
             )
         return {"decision_summary_uz": msg}
 
     def _live() -> dict[str, Any]:
         client = _create_genai_client()
         prompt = (
-            "Siz Namangan tekstil fabrikasi rahbarining AI Operatsion Kopilotisiz. "
-            "Quyidagi ANIQ PYTHON HISOB-KITOBLARI asosida rahbarga o'zbek tilida 2 jumlali "
-            "aniq, dalilli boshqaruv qarorini yozing (raqamlarni O'ZGARTIRMANG):\n"
+            "Siz Namangandagi tikuv fabrikasi egasining eng ishonchli yordamchisisiz. "
+            "Quyidagi ANIQ HISOB-KITOB asosida rahbarga rasmiyatchiliksiz, oddiy va jonli o'zbek tilida "
+            "2 qisqa gap bilan maslahat bering ('aralashuv xarajati', 'muvaffaqiyatli o'tkazildi', 'RED/GREEN' "
+            "kabi quruq inglizcha/rasmiy so'zlarni ISHLATMANG, raqamlarni O'ZGARTIRMANG):\n"
             f"- Buyurtma: {order.order_id} ({order.product_name}, {order.line_id})\n"
-            f"- Holat: {sim_math['before_status']} -> {sim_math['after_status']}\n"
-            f"- Kechikish: {sim_math['before_delay_days']} kun -> {sim_math['after_delay_days']} kun "
-            f"(yutilgan: {sim_math['days_saved']} kun)\n"
-            f"- Aralashuv xarajati: ${sim_math['intervention_cost_usd']:.0f}\n"
-            f"- Saqlangan jarima: ${sim_math['penalty_saved_usd']:.0f}\n"
-            f"- Sof iqtisodiy foyda: ${sim_math['net_benefit_usd']:.0f}\n"
-            f"- Kassa taqchilligi qisqarishi: {sim_math['cash_gap_reduced_uzs_mln']} mln so'm"
+            f"- Kechikish: {sim_math['before_delay_days']} kundan {sim_math['after_delay_days']} kunga tushadi "
+            f"({sim_math['days_saved']} kun yutiladi)\n"
+            f"- Qo'shimcha xarajat: ${sim_math['intervention_cost_usd']:.0f}\n"
+            f"- Qutulib qolinadigan jarima: ${sim_math['penalty_saved_usd']:.0f}\n"
+            f"- Cho'ntakda qoladigan sof foyda: ${sim_math['net_benefit_usd']:.0f}\n"
+            f"- Oylik kassasidagi yengillik: {sim_math['cash_gap_reduced_uzs_mln']} mln so'm"
         )
         if settings.gemini_use_vertexai:
             resp = client.models.generate_content(

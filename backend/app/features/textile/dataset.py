@@ -4,14 +4,14 @@ from typing import Any
 
 from app.features.textile.schemas import DemoPreset, SubcontractorPartner
 
-FACTORY_NAME = "Namangan Trikotaj Export MChJ"
+FACTORY_NAME = "Namangan Trikotaj Fabrikasi"
 USD_TO_UZS = 12_800
 
 INITIAL_ORDERS: list[dict[str, Any]] = [
     {
         "order_id": "NMN-2401",
-        "client_name": "Volga Retail (Rossiya Eksport)",
-        "product_name": "Erkaklar Polo Futbolka (100% Paxta Pike)",
+        "client_name": "Rossiyalik xaridor (Volga Retail)",
+        "product_name": "Erkaklar polo futbolkasi (paxta)",
         "business_model": "FOB",
         "line_id": "3-patok",
         "total_qty": 3200,
@@ -30,12 +30,12 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
         "daily_penalty_pct": 2.0,
         "payment_due_days": 5,
         "piece_rate_uzs": 6_800,
-        "blocker_reason": "2 ta overlokchi va 1 ta raspashivkachi kelmadi; OTKda 80 dona nomuvofiqlik bor",
+        "blocker_reason": "2 ta overlokchi va 1 ta raspashivkachi ishga kelmadi; 80 ta kiyim hisobda chiqmayapti",
     },
     {
         "order_id": "NMN-2402",
-        "client_name": "Wildberries Partner KZ",
-        "product_name": "Oversize Xudi (3-ip Futer Naches)",
+        "client_name": "Wildberries buyurtmachisi (Qozog'iston)",
+        "product_name": "Qalin xudi (issiq futer)",
         "business_model": "FOB",
         "line_id": "2-liniya",
         "total_qty": 1800,
@@ -54,12 +54,12 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
         "daily_penalty_pct": 1.8,
         "payment_due_days": 7,
         "piece_rate_uzs": 13_500,
-        "blocker_reason": "Zamok (furnitura) yetkazilishi 1 kun kechikdi",
+        "blocker_reason": "Zamok tugab qolgan, yangi partiya 1 kun kechikyapti",
     },
     {
         "order_id": "NMN-2403",
-        "client_name": "ArtSoft Klaster (Namangan)",
-        "product_name": "Bolalar Trikotaj Kostyum (2-qism)",
+        "client_name": "ArtSoft Klasteri (xizmatga tikish)",
+        "product_name": "Bolalar trikotaj kostyumi",
         "business_model": "CMT",
         "line_id": "4-patok",
         "total_qty": 4000,
@@ -78,12 +78,12 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
         "daily_penalty_pct": 1.5,
         "payment_due_days": 10,
         "piece_rate_uzs": 5_400,
-        "blocker_reason": "1 ta raspashivkachi yetishmaydi",
+        "blocker_reason": "1 ta raspashivkachi yetishmayapti, tezlik sal tushgan",
     },
     {
         "order_id": "NMN-2404",
-        "client_name": "Almaty Fashion Group",
-        "product_name": "Ayollar Trikotaj Kardigan",
+        "client_name": "Olmaota do'konlar tarmog'i",
+        "product_name": "Ayollar trikotaj kardigani",
         "business_model": "FOB",
         "line_id": "5-patok",
         "total_qty": 2000,
@@ -102,12 +102,12 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
         "daily_penalty_pct": 1.5,
         "payment_due_days": 12,
         "piece_rate_uzs": 8_200,
-        "blocker_reason": "Dazmol va qadoqlash stoli to'lib qolgan (510 dona kutmoqda)",
+        "blocker_reason": "Tikib bo'lingan 510 ta kiyim dazmol va qadoqlashni kutib yotibdi",
     },
     {
         "order_id": "NMN-2405",
-        "client_name": "Ozon Basic Wear",
-        "product_name": "Bazaviy Futbolka (Suprem 160gr)",
+        "client_name": "Ozon buyurtmachisi (Rossiya)",
+        "product_name": "Oddiy paxta futbolka",
         "business_model": "FOB",
         "line_id": "1-liniya",
         "total_qty": 5000,
@@ -130,8 +130,8 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
     },
     {
         "order_id": "NMN-2406",
-        "client_name": "Toshkent Sport Savdo",
-        "product_name": "Sportivniy Bryuki (2-ip Futer)",
+        "client_name": "Toshkent sport bozori (xizmatga tikish)",
+        "product_name": "Erkaklar sport shimi",
         "business_model": "CMT",
         "line_id": "6-liniya",
         "total_qty": 2600,
@@ -154,8 +154,8 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
     },
     {
         "order_id": "NMN-2407",
-        "client_name": "EuroTex Import (Polsha)",
-        "product_name": "Ayollar Pijama Komplekti (Interlok)",
+        "client_name": "Yevropa buyurtmachisi (Polsha)",
+        "product_name": "Ayollar uy kiyimi (pijama)",
         "business_model": "FOB",
         "line_id": "7-patok",
         "total_qty": 2400,
@@ -178,8 +178,8 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
     },
     {
         "order_id": "NMN-2408",
-        "client_name": "Namangan Tekstil Klaster",
-        "product_name": "Maktab Polo Ko'ylak (CMT Xizmat)",
+        "client_name": "Namangan klasteri (xizmatga tikish)",
+        "product_name": "Maktab polo ko'ylagi",
         "business_model": "CMT",
         "line_id": "8-patok",
         "total_qty": 3500,
@@ -205,28 +205,28 @@ INITIAL_ORDERS: list[dict[str, Any]] = [
 INITIAL_SKILLS: list[dict[str, Any]] = [
     {
         "skill_code": "overlock",
-        "skill_label_uz": "Overlokchi (4-ip / 5-ip)",
+        "skill_label_uz": "Overlok ustasi (chet tikuvchi)",
         "required_count": 38,
         "present_count": 35,
         "daily_wage_usd": 18.0,
     },
     {
         "skill_code": "raspashivka",
-        "skill_label_uz": "Raspashivkachi",
+        "skill_label_uz": "Raspashivka ustasi (etak-yeng)",
         "required_count": 22,
         "present_count": 19,
         "daily_wage_usd": 19.0,
     },
     {
         "skill_code": "bichuvchi",
-        "skill_label_uz": "Bichuvchi (Kroy ustasi)",
+        "skill_label_uz": "Bichuvchi (mato kesish ustasi)",
         "required_count": 12,
         "present_count": 12,
         "daily_wage_usd": 22.0,
     },
     {
         "skill_code": "dazmolchi",
-        "skill_label_uz": "Dazmolchi va Qadoqlovchi",
+        "skill_label_uz": "Dazmol va qadoqlash xodimi",
         "required_count": 18,
         "present_count": 16,
         "daily_wage_usd": 14.0,
@@ -236,31 +236,31 @@ INITIAL_SKILLS: list[dict[str, Any]] = [
 SUBCONTRACTOR_PARTNERS: list[SubcontractorPartner] = [
     SubcontractorPartner(
         partner_id="SUB-NAM-01",
-        name="Chortoq Trikotaj Servis (Klaster Hamkori)",
-        district="Namangan, Chortoq tumani",
-        specialty="Polo, Futbolka (Overlok + Raspashivka)",
+        name="Chortoq Trikotaj Sexi (ishonchli hamkor)",
+        district="Namangan, Chortoq",
+        specialty="Polo va futbolka tikish",
         free_daily_capacity_qty=450,
-        quality_score_aql="AQL 2.5 (98.4%)",
+        quality_score_aql="Sifat: 98.4% (yaxshi)",
         cost_per_unit_usd=0.65,
         verified_by_cluster=True,
     ),
     SubcontractorPartner(
         partner_id="SUB-NAM-02",
-        name="Kosonsoy Futer Tikuv Sexi",
-        district="Namangan, Kosonsoy KSZ",
-        specialty="Xudi, Svitshot, Sportivniy (3-ip Futer)",
+        name="Kosonsoy Tikuv Sexi (ishonchli hamkor)",
+        district="Namangan, Kosonsoy",
+        specialty="Qalin xudi va sport kiyimlari",
         free_daily_capacity_qty=280,
-        quality_score_aql="AQL 2.5 (97.9%)",
+        quality_score_aql="Sifat: 97.9% (yaxshi)",
         cost_per_unit_usd=1.15,
         verified_by_cluster=True,
     ),
     SubcontractorPartner(
         partner_id="SUB-NAM-03",
-        name="Davlatobod Kids Wear Kooperatsiya",
-        district="Namangan, Davlatobod tumani",
-        specialty="Bolalar trikotaji va CMT buyurtmalar",
+        name="Davlatobod Bolalar Kiyimi Sexi",
+        district="Namangan, Davlatobod",
+        specialty="Bolalar kiyimi (xizmatga tikish)",
         free_daily_capacity_qty=600,
-        quality_score_aql="AQL 1.5 (99.1%)",
+        quality_score_aql="Sifat: 99.1% (a'lo)",
         cost_per_unit_usd=0.52,
         verified_by_cluster=True,
     ),
@@ -269,59 +269,59 @@ SUBCONTRACTOR_PARTNERS: list[SubcontractorPartner] = [
 DEMO_PRESETS: list[DemoPreset] = [
     DemoPreset(
         preset_id="preset-pripiska-polo",
-        badge="QIZIL · PRIPISKA",
-        title_uz="3-patok: Ovozli hisobot + 80 dona pripiska signali",
+        badge="XAVFLI · HISOB FARQI",
+        title_uz="3-patok: Tikuvchilar 420 ta dedi, OTK 340 ta oldi",
         channel="telegram_voice",
-        sender_name="Brigadir Akmal (3-patok)",
+        sender_name="Akmal (3-patok brigadiri)",
         message_text=(
-            "3-patok NMN-2401: bugun 420 ta polo tikildi, lekin 2 ta overlokchi kelmadi. "
-            "OTK faqat 340 tasini qabul qildi, 15 ta peredelka chiqdi."
+            "3-patok NMN-2401: bugun 420 ta polo tikdik, lekin 2 ta overlokchi kelmadi. "
+            "OTK faqat 340 tasini qabul qildi, 15 tasi qayta tikishga ketdi."
         ),
         expected_highlight_uz=(
-            "65+ dona yashirin nomuvofiqlik (pripiska/brak) ushlanadi, kechikish va "
-            "Money-at-Risk yangilanadi, AI 3 ta qaror beradi."
+            "65 ta kiyim hisobda chiqmaganini (yashirin brak yoki qo'shib yozish) darrov ko'rsatadi "
+            "va jarimadan qutulish uchun 3 ta oson yo'l beradi."
         ),
     ),
     DemoPreset(
         preset_id="preset-zamok-hoodie",
-        badge="QIZIL · FURNITURA",
-        title_uz="2-liniya: Xudida zamok tugadi + kadr yetishmovchiligi",
+        badge="XAVFLI · ZAMOK YO'Q",
+        title_uz="2-liniya: Xudiga zamok tugab qoldi",
         channel="telegram_text",
-        sender_name="Usta Dilshod (2-liniya)",
+        sender_name="Dilshod (2-liniya ustasi)",
         message_text=(
-            "2-liniya NMN-2402 xudida zamok tugadi, 180 ta yarim tayyor turibdi. "
+            "2-liniya NMN-2402 xudida zamok tugadi, 180 ta kiyim yarim tayyor turibdi. "
             "Bugun 160 ta tikildi, 155 ta OTK o'tdi, 1 ta raspashivkachi chiqmadi."
         ),
         expected_highlight_uz=(
-            "Furnitura to'sig'i va SMV 18 daq bo'yicha 3+ kun kechikish xavfi qayd etiladi."
+            "Zamok kechikishi tufayli fura necha kun kechikishi va qancha jarima tushishini hisoblaydi."
         ),
     ),
     DemoPreset(
         preset_id="preset-cmt-brak",
-        badge="SARIQ · DAVALCHESKIY",
-        title_uz="4-patok: CMT kostyumda brak va dazmol to'sig'i",
+        badge="DIQQAT · BRAK KO'P",
+        title_uz="4-patok: Bolalar kostyumida 35 ta brak chiqdi",
         channel="telegram_voice",
-        sender_name="Brigadir Gulnora (4-patok)",
+        sender_name="Gulnora (4-patok brigadiri)",
         message_text=(
-            "4-patok NMN-2403 bolalar kostyum: 480 ta tikildi, 35 ta chok braki qayta tikishga ketdi, "
+            "4-patok NMN-2403 bolalar kostyumi: 480 ta tikildi, 35 ta chok braki qayta tikishga ketdi, "
             "430 ta OTK qabul qildi, 320 ta qadoqlandi."
         ),
         expected_highlight_uz=(
-            "CMT (davalcheskiy) buyurtmada brak xarajati va qadoqlash kechikishi hisoblanadi."
+            "Xizmatga tikish buyurtmasida brak va qadoqlash kechikishini oddiy raqamlarda ko'rsatadi."
         ),
     ),
     DemoPreset(
         preset_id="preset-daftar-ok",
-        badge="YASHIL · DAFTAR",
-        title_uz="1-liniya: Smena daftari (barqaror bo'sh quvvat)",
+        badge="YAXSHI · DAFTAR RASMI",
+        title_uz="1-liniya: Kunlik daftar (ish joyida, bo'sh kuch bor)",
         channel="ledger_photo",
-        sender_name="Brigadir Sardor (1-liniya)",
+        sender_name="Sardor (1-liniya brigadiri)",
         message_text=(
-            "Smena daftari (4-dekabr): 1-liniya NMN-2405 640 ta futbolka bichildi, "
+            "Kunlik daftar (4-dekabr): 1-liniya NMN-2405 640 ta futbolka bichildi, "
             "620 ta tikildi, 615 ta OTK o'tdi, 5 ta brak, 600 ta qadoqlandi."
         ),
         expected_highlight_uz=(
-            "1-liniyada balans 100% toza va bo'sh overlok quvvati boshqa qizil liniyaga ko'chirishga tayyor."
+            "1-liniyada hamma hisob toza va bo'sh tikuvchilarni qiynalayotgan 3-patokka yordamga berish mumkin."
         ),
     ),
 ]

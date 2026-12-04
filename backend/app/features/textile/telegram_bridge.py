@@ -64,10 +64,10 @@ def get_telegram_status() -> TelegramStatusResponse:
             webhook_path="/api/textile/telegram/webhook",
             poll_endpoint="/api/textile/telegram/poll-once",
             hint_uz=(
-                f"@{username} boti faol — sexdan ovozli xabar, matn yoki daftar rasmini "
-                "yuboring, rahbar paneli jonli yangilanadi!"
+                f"@{username} Telegram boti ishlayapti — sexdan ovoz, matn yoki daftar rasmini "
+                "yuboring, rahbar ekrani darrov yangilanadi!"
                 if username
-                else "Telegram Bot ulangan — sexdan ovoz, matn yoki daftar rasmi qabul qilishga tayyor."
+                else "Telegram bot ulangan — sexdan ovoz, matn yoki daftar rasmi qabul qilishga tayyor."
             ),
         )
     return TelegramStatusResponse(
@@ -120,18 +120,18 @@ def _send_telegram_reply(token: str, chat_id: int, text: str) -> bool:
 def _build_welcome_text() -> str:
     dash = get_dashboard()
     return (
-        "🧵 Tekstil AI Operatsion Kopilot — Brigadir & Rahbar Boti\n"
-        f"🏭 Fabrika: {dash.factory_name}\n\n"
-        "Hisobot yuborish (3 usuldan biri):\n"
-        "1️⃣ Qisqa matn yozing (Namangan jargoni ham tushuniladi)\n"
-        "2️⃣ Ovozli xabar yuboring (ovoz -> avtomatik JSON)\n"
-        "3️⃣ Smena daftari rasmini yuboring (OCR tahlil)\n\n"
-        "📝 Sinov uchun nusxa olib yuboring:\n"
-        "3-patok NMN-2401: bugun 420 ta polo tikildi, 2 ta overlokchi kelmadi, OTK 340 ta qabul qildi, 15 ta peredelka\n\n"
-        "⚡ Buyruqlar:\n"
-        "/holat — Fabrika svetofori va Money-at-Risk\n"
-        "/buyurtmalar — Barcha 8 ta buyurtma holati\n"
-        "/reset — Demo holatini tiklash"
+        "🧵 Salom! Men tikuv fabrikangizning aqlli yordamchisiman\n"
+        f"🏭 {dash.factory_name}\n\n"
+        "Kunlik ishni menga 3 ta oson usulda yuborishingiz mumkin:\n"
+        "1️⃣ Oddiy matn yozing (qanday gapirsangiz shunday!)\n"
+        "2️⃣ Ovozli xabar yuboring — o'zim tushunib jadvalga solaman\n"
+        "3️⃣ Smena daftarini rasmga olib yuboring — o'zim o'qiyman\n\n"
+        "📝 Hoziroq sinab ko'ring (nusxa olib yuboring):\n"
+        "3-patok NMN-2401: bugun 420 ta polo tikdik, 2 ta overlokchi kelmadi, OTK 340 ta qabul qildi, 15 tasi qayta tikishga ketdi\n\n"
+        "⚡ Tez tugmalar:\n"
+        "/holat — Fabrika bugun qanday ishlayapti?\n"
+        "/buyurtmalar — Qaysi buyurtma kechikyapti?\n"
+        "/reset — Sinov ma'lumotlarini boshidan boshlash"
     )
 
 
@@ -139,35 +139,36 @@ def _build_status_text() -> str:
     dash = get_dashboard()
     kpi = dash.kpi
     top_alert = (
-        f"\n🚨 Eng muhim signal:\n{dash.balance_alerts[0].message_uz}"
+        f"\n🚨 Eng katta muammo:\n{dash.balance_alerts[0].message_uz}"
         if dash.balance_alerts
-        else "\n✅ Barcha bo'g'inlar balansi toza!"
+        else "\n✅ Hamma sexlarda hisob-kitob toza!"
     )
     top_action = (
-        f"\n💡 AI Top Qaror:\n{dash.ai_top_scenarios[0].title_uz} "
-        f"(xarajat ${dash.ai_top_scenarios[0].extra_cost_usd:.0f} -> "
-        f"tejov ${dash.ai_top_scenarios[0].penalty_saved_usd:.0f})"
+        f"\n💡 Nima qilish kerak:\n{dash.ai_top_scenarios[0].title_uz} "
+        f"(${dash.ai_top_scenarios[0].extra_cost_usd:.0f} sarflab, "
+        f"${dash.ai_top_scenarios[0].penalty_saved_usd:.0f} jarimadan qutulasiz)"
         if dash.ai_top_scenarios
         else ""
     )
     return (
-        f"📊 {dash.factory_name} — Jonli Holat\n"
-        f"🔴 Qizil: {kpi.red_count} | 🟡 Sariq: {kpi.yellow_count} | 🟢 Yashil: {kpi.green_count}\n"
-        f"💸 Money-at-Risk: ${kpi.total_money_at_risk_usd:,.0f}\n"
-        f"⚖️ Pripiska/Brak farqi: {kpi.total_pripiska_units} dona\n"
-        f"🏦 Kassa uzilishi: {kpi.peak_cash_gap_uzs_mln:.1f} mln so'm ({kpi.peak_cash_gap_week})"
+        f"📊 {dash.factory_name} — Bugungi holat\n"
+        f"🔴 Kechikayotgan: {kpi.red_count} ta | 🟡 Xavfli: {kpi.yellow_count} ta | 🟢 Joyida: {kpi.green_count} ta\n"
+        f"💸 Kechikish va brak zarari xavfi: ${kpi.total_money_at_risk_usd:,.0f}\n"
+        f"⚖️ Hisobda chiqmayotgan kiyim: {kpi.total_pripiska_units} dona\n"
+        f"🏦 Oylik kuni kassa yetishmovchiligi: {kpi.peak_cash_gap_uzs_mln:.1f} mln so'm ({kpi.peak_cash_gap_week})"
         f"{top_alert}{top_action}"
     )
 
 
 def _build_orders_text() -> str:
     dash = get_dashboard()
-    lines = ["📋 Faol Namangan Buyurtmalari (Svetofor):"]
+    lines = ["📋 Barcha buyurtmalar holati:"]
     for o in dash.orders:
         icon = "🔴" if o.status == "RED" else ("🟡" if o.status == "YELLOW" else "🟢")
+        delay_txt = f"{o.projected_delay_days} kun kechikyapti" if o.projected_delay_days > 0 else "vaqtida ketadi"
         lines.append(
-            f"{icon} {o.order_id} ({o.line_id}, {o.business_model}) — "
-            f"kechikish: {o.projected_delay_days} kun | risk: ${o.money_at_risk_usd:,.0f}"
+            f"{icon} {o.order_id} · {o.product_name} ({o.line_id}) — "
+            f"{delay_txt} | zarar xavfi: ${o.money_at_risk_usd:,.0f}"
         )
     return "\n".join(lines)
 
@@ -255,21 +256,22 @@ def process_telegram_update(update: dict[str, Any]) -> tuple[int | None, bool]:
     if token and isinstance(chat_id, int):
         earned_fmt = f"{ingested.parsed.brigadir_piece_rate_earned_uzs:,}".replace(",", " ")
         alert_line = (
-            f"\n🚨 Balans/Xavf signali:\n{ingested.new_alerts[0].message_uz}"
+            f"\n🚨 Diqqat:\n{ingested.new_alerts[0].message_uz}"
             if ingested.new_alerts
-            else "\n✅ Bo'g'inlar balansi toza!"
+            else "\n✅ Hamma raqamlar bir-biriga to'g'ri chiqdi!"
         )
         top_rec = (
-            f"\n💡 AI Qaror: {ingested.recommended_scenarios[0].title_uz} "
-            f"(tejov: ${ingested.recommended_scenarios[0].penalty_saved_usd:.0f})"
+            f"\n💡 Tavsiya: {ingested.recommended_scenarios[0].title_uz} "
+            f"(${ingested.recommended_scenarios[0].penalty_saved_usd:.0f} jarimani saqlab qoladi)"
             if ingested.recommended_scenarios
             else ""
         )
+        mode_uz = "🤖 AI jonli tahlil qildi" if ingested.source_mode == "live-api" else "⚡ Tezkor tahlil qilindi"
         reply_text = (
-            f"✅ Hisobot qabul qilindi ({ingested.parsed.order_id} · {ingested.parsed.line_id})\n"
-            f"🤖 Rejim: {ingested.source_mode} ({ingested.latency_ms:.0f}ms)\n"
+            f"✅ Hisobotingiz yozib olindi ({ingested.parsed.order_id} · {ingested.parsed.line_id})\n"
+            f"{mode_uz}\n"
             f"📊 {ingested.parsed.summary_uz}\n"
-            f"💰 Kunlik ishbay (sdelniy) hisob: {earned_fmt} so'm"
+            f"💰 Bugungi ishbay haqingiz: {earned_fmt} so'm"
             f"{alert_line}{top_rec}"
         )
         reply_sent = _send_telegram_reply(token, chat_id, reply_text)
