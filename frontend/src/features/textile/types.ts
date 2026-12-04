@@ -1,184 +1,222 @@
 export type LanguageCode = "uz" | "ru" | "en";
-
-export type PageId = "overview" | "brigadir" | "orders" | "cluster";
-
+export type PageId = "overview" | "orders" | "brigadir" | "cluster";
 export type TrafficLight = "RED" | "YELLOW" | "GREEN";
+export type BusinessModel = "FOB" | "CMT";
+export type InputChannel = "telegram_voice" | "telegram_text" | "ledger_photo";
+export type SourceMode = "live-api" | "local-cache" | "deterministic-fallback";
+export type ScenarioId = "OVERTIME" | "REALLOCATE" | "SUBCONTRACT";
 
-export type OrderModelType = "FOB" | "CMT";
+export interface SimulationRequestPayload {
+  order_id: string;
+  extra_overlock: number;
+  extra_raspashivka: number;
+  overtime_hours: number;
+  subcontract_qty: number;
+  resolve_blocker: boolean;
+}
 
-export type LocalizedText = Record<LanguageCode, string>;
+export interface ActionScenario {
+  scenarioId: ScenarioId;
+  titleUz: string;
+  descriptionUz: string;
+  extraCostUsd: number;
+  penaltySavedUsd: number;
+  netBenefitUsd: number;
+  daysRecovered: number;
+  recommendedParams: SimulationRequestPayload;
+}
 
-export type ResolvableText = string | LocalizedText;
+export interface BalanceAlertItem {
+  orderId: string;
+  orderName: string;
+  lineId: string;
+  anomalyType: string;
+  severity: "CRITICAL" | "WARNING";
+  discrepancyQty: number;
+  financialImpactUsd: number;
+  messageUz: string;
+}
 
-export interface PipelineStages {
-  cutting: number;
-  sewing: number;
-  otk: number;
-  packing: number;
+export interface SkillLoadItem {
+  skillCode: string;
+  skillLabelUz: string;
+  requiredCount: number;
+  presentCount: number;
+  deficitCount: number;
+  utilizationPct: number;
+  status: TrafficLight;
+}
+
+export interface CashflowWeek {
+  weekLabel: string;
+  plannedInflowUsd: number;
+  projectedInflowUsd: number;
+  outflowUsd: number;
+  netBalanceUsd: number;
+  cashGapUsd: number;
+  cashGapUzsMln: number;
+  payrollEventUzsMln: number;
+  isCashGap: boolean;
 }
 
 export interface TextileOrder {
   id: string;
-  code: string;
-  modelName: ResolvableText;
   clientName: string;
-  orderType: OrderModelType;
-  lineName: string;
-  targetQty: number;
+  productName: string;
+  businessModel: BusinessModel;
+  lineId: string;
+  totalQty: number;
+  cutQty: number;
+  sewnQty: number;
+  qcPassedQty: number;
+  defectQty: number;
+  packedQty: number;
+  remainingQty: number;
   smvMinutes: number;
-  stages: PipelineStages;
-  discrepancyQty: number;
-  forecastDelayDays: number;
+  assignedWorkers: number;
+  presentWorkers: number;
+  absentOverlock: number;
+  absentRaspashivka: number;
+  dailyCapacityQty: number;
+  deadlineDays: number;
+  projectedDaysToFinish: number;
+  projectedDelayDays: number;
+  status: TrafficLight;
+  bottleneckStage: string;
+  blockerReason: string;
+  balanceDiscrepancyQty: number;
+  orderValueUsd: number;
+  penaltyRiskUsd: number;
+  defectLossUsd: number;
   moneyAtRiskUsd: number;
-  payrollShortfallMlnUzs: number;
-  status: TrafficLight;
-  bottleneckNote: ResolvableText;
-  deadlineLabel: ResolvableText;
+  paymentDueDays: number;
+  pieceRateUzs: number;
 }
 
-export interface RiskCashDayPoint {
-  dayLabel: string;
-  riskUsd: number;
-  cashGapMlnUzs: number;
-  isPayrollDay: boolean;
-}
-
-export interface WorkforceRoleMetric {
-  id: string;
-  role: ResolvableText;
-  assigned: number;
-  required: number;
-  loadPct: number;
-  status: TrafficLight;
-}
-
-export interface SubcontractorUnit {
-  id: string;
+export interface SubcontractorPartner {
+  partnerId: string;
   name: string;
-  city: string;
-  activeOrderCode: string;
-  capacityPct: number;
-  delayDays: number;
-  qualityPct: number;
-  status: TrafficLight;
-  isolatedNote: ResolvableText;
+  district: string;
+  specialty: string;
+  freeDailyCapacityQty: number;
+  qualityScore: string;
+  costPerUnitUsd: number;
+  verifiedByCluster: boolean;
 }
 
-export interface PripiskaAlert {
-  active: boolean;
-  orderCode: string;
-  lineName: string;
-  sewingQty: number;
-  otkQty: number;
-  diffQty: number;
-  moneyAtRiskUsd: number;
-  headline: ResolvableText;
-  detail: ResolvableText;
+export interface DemoPreset {
+  presetId: string;
+  badge: string;
+  titleUz: string;
+  channel: InputChannel;
+  senderName: string;
+  messageText: string;
+  expectedHighlightUz: string;
 }
 
-export interface ParsedBrigadirTags {
-  line: string;
-  sewingQty: number;
-  otkQty: number;
-  discrepancyQty: number;
-  missingWorkers: number;
-}
-
-export interface PieceRateSummary {
-  verifiedQty: number;
-  totalEarnedUzs: number;
-  heldQty: number;
-}
-
-export interface BrigadirMessage {
-  id: string;
-  sender: "brigadir" | "copilot";
-  timestamp: string;
-  text: ResolvableText;
-  imageDataUrl?: string;
-  imageName?: string;
-  parsedTags?: ParsedBrigadirTags;
-  pieceRate?: PieceRateSummary;
-}
-
-export interface BrigadirPreset {
-  id: string;
-  badgeType: TrafficLight;
-  shortTag: ResolvableText;
-  label: ResolvableText;
-  message: string;
-  orderCode: string;
-  isNotebookImage?: boolean;
-}
-
-export interface SimulationParams {
+export interface ParsedReport {
   orderId: string;
-  activeScenarioId: string | null;
-  absentWorkers: number;
-  volumeDeltaPct: number;
-  extraOverlock: number;
-  overtimeHours: number;
-  subcontractQty: number;
+  lineId: string;
+  sewnDeltaQty: number;
+  qcPassedDeltaQty: number;
+  defectDeltaQty: number;
+  absentOverlock: number;
+  absentRaspashivka: number;
+  blockerReason: string;
+  brigadirPieceRateEarnedUzs: number;
+  summaryUz: string;
 }
 
-export interface WhatIfPresetScenario {
-  id: string;
-  kind: "stress" | "rescue";
-  title: ResolvableText;
-  subtitle: ResolvableText;
-  targetOrderId: string;
-  params: Omit<SimulationParams, "orderId" | "activeScenarioId">;
-}
-
-export interface SimulationOutcome {
+export interface StoredReportItem {
+  id: number;
+  senderName: string;
+  channel: InputChannel;
+  rawText: string;
+  hasImage: boolean;
   orderId: string;
-  orderCode: string;
-  baselineDelayDays: number;
-  simulatedDelayDays: number;
-  baselineStatus: TrafficLight;
-  simulatedStatus: TrafficLight;
-  baselineRiskUsd: number;
-  simulatedRiskUsd: number;
-  penaltySavedUsd: number;
-  actionCostUsd: number;
-  netImpactUsd: number;
-  avgWorkforceLoadPct: number;
-  recommendation: ResolvableText;
-  transferPlan: ResolvableText;
-  isModified: boolean;
+  lineId: string;
+  parsed: ParsedReport;
+  sourceMode: SourceMode;
+  latencyMs: number;
+  createdAt: string;
 }
 
-export interface TextileDashboardData {
+export interface DashboardData {
   factoryName: string;
-  totalMoneyAtRiskUsd: number;
-  payrollShortfallMlnUzs: number;
-  nextPayrollDays: number;
-  avgWorkforceLoadPct: number;
-  redOrdersCount: number;
-  yellowOrdersCount: number;
-  greenOrdersCount: number;
-  missingOperatorsCount: number;
-  idleLinesCount: number;
-  pripiskaAlert: PripiskaAlert;
+  currencyRateUzs: number;
+  kpi: {
+    totalOrders: number;
+    redCount: number;
+    yellowCount: number;
+    greenCount: number;
+    totalMoneyAtRiskUsd: number;
+    totalPripiskaUnits: number;
+    peakCashGapUzsMln: number;
+    peakCashGapWeek: string;
+    overallEfficiencyPct: number;
+  };
   orders: TextileOrder[];
-  riskTimeline: RiskCashDayPoint[];
-  workforce: WorkforceRoleMetric[];
-  subcontractors: SubcontractorUnit[];
-  messages: BrigadirMessage[];
-  presets?: BrigadirPreset[];
-  dataSourceMode: "live-api" | "deterministic-fallback";
+  balanceAlerts: BalanceAlertItem[];
+  skills: SkillLoadItem[];
+  cashflow30d: CashflowWeek[];
+  recentReports: StoredReportItem[];
+  subcontractors: SubcontractorPartner[];
+  aiTopScenarios: ActionScenario[];
+  presets: DemoPreset[];
+  runtime: {
+    geminiModel: string;
+    liveApiConfigured: boolean;
+    demoFallbackEnabled: boolean;
+    dbMode: string;
+  };
 }
 
-export interface IngestInput {
+export interface SimulationResult {
+  orderId: string;
+  orderName: string;
+  beforeStatus: TrafficLight;
+  afterStatus: TrafficLight;
+  beforeDelayDays: number;
+  afterDelayDays: number;
+  daysSaved: number;
+  beforeMoneyAtRiskUsd: number;
+  afterMoneyAtRiskUsd: number;
+  interventionCostUsd: number;
+  penaltySavedUsd: number;
+  netBenefitUsd: number;
+  cashGapReducedUzsMln: number;
+  aiDecisionSummaryUz: string;
+  sourceMode: SourceMode;
+  latencyMs: number;
+  scenarios: ActionScenario[];
+  projectedCashflow: CashflowWeek[];
+}
+
+export interface TelegramStatus {
+  configured: boolean;
+  mode: "live-bot-ready" | "simulator-only";
+  botUsername: string | null;
+  botLink: string | null;
+  pollingActive: boolean;
+  hintUz: string;
+}
+
+export interface IngestInputPayload {
+  senderName?: string;
+  channel?: InputChannel;
   text: string;
-  presetId?: string;
   imageBase64?: string;
-  imageName?: string;
-  imageDataUrl?: string;
+  audioBase64?: string;
+}
+
+export interface ToastNotice {
+  id: number;
+  tone: "success" | "warning" | "info";
+  text: string;
 }
 
 export type DashboardViewState =
   | { kind: "loading" }
-  | { kind: "busy"; data: TextileDashboardData }
-  | { kind: "ready"; data: TextileDashboardData }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  | { kind: "ready"; data: DashboardData }
+  | { kind: "busy"; data: DashboardData };

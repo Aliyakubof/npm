@@ -1,17 +1,22 @@
 import {
-  adaptBackendDashboard,
-  type BackendDashboardResponse,
-  type BackendIngestResponse,
+  adaptDashboard,
+  adaptParsedReport,
+  adaptSimulation,
+  adaptTelegramStatus,
+  type RawApplyResponse,
+  type RawDashboardResponse,
+  type RawIngestResponse,
+  type RawSimulationResponse,
+  type RawTelegramStatus,
 } from "./adapter";
-import {
-  createInitialDashboard,
-  runLocalDeterministicIngest,
-} from "./data/simulator";
-import type { IngestInput, TextileDashboardData } from "./types";
-
-interface HealthResponseStub {
-  live_api_configured?: boolean;
-}
+import type {
+  DashboardData,
+  IngestInputPayload,
+  ParsedReport,
+  SimulationRequestPayload,
+  SimulationResult,
+  TelegramStatus,
+} from "./types";
 
 function detectImageMime(dataUrl?: string): "image/png" | "image/jpeg" | "image/webp" | null {
   if (!dataUrl) {
@@ -26,68 +31,135 @@ function detectImageMime(dataUrl?: string): "image/png" | "image/jpeg" | "image/
   return "image/png";
 }
 
-export async function checkLiveAiMode(): Promise<boolean> {
-  try {
-    const res = await fetch("/api/health");
-    if (!res.ok) {
-      return false;
-    }
-    const data = (await res.json()) as HealthResponseStub;
-    return Boolean(data.live_api_configured);
-  } catch {
-    return false;
+function detectAudioMime(
+  dataUrl?: string
+): "audio/ogg" | "audio/webm" | "audio/mp3" | "audio/wav" | "audio/mpeg" | null {
+  if (!dataUrl) {
+    return null;
   }
+  if (dataUrl.startsWith("data:audio/webm")) {
+    return "audio/webm";
+  }
+  if (dataUrl.startsWith("data:audio/wav")) {
+    return "audio/wav";
+  }
+  if (dataUrl.startsWith("data:audio/mpeg") || dataUrl.startsWith("data:audio/mp3")) {
+    return "audio/mpeg";
+  }
+  return "audio/ogg";
 }
 
-export async function loadTextileDashboard(): Promise<TextileDashboardData> {
-  try {
-    const res = await fetch("/api/textile/dashboard");
-    if (res.ok) {
-      const raw = (await res.json()) as BackendDashboardResponse;
-      return adaptBackendDashboard(raw);
-    }
-  } catch {
-    // Fallback to local dataset when offline
+export async function fetchDashboard(): Promise<DashboardData> {
+  const res = await fetch("/api/textile/dashboard");
+  if (!res.ok) {
+    throw new Error(`Server javob bermadi (${res.status})`);
   }
-  return createInitialDashboard();
+  const raw = (await res.json()) as RawDashboardResponse;
+  return adaptDashboard(raw);
 }
 
-export async function ingestBrigadirReport(
-  current: TextileDashboardData,
-  input: IngestInput
-): Promise<TextileDashboardData> {
+export async function fetchTelegramStatus(): Promise<TelegramStatus> {
   try {
-    const res = await fetch("/api/textile/ingest", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sender_name: "Brigadir (Namangan)",
-        channel: input.imageBase64 ? "ledger_photo" : "telegram_text",
-        message_text: input.text,
-        image_base64: input.imageBase64 ?? null,
-        image_mime_type: detectImageMime(input.imageBase64),
-      }),
-    });
+    const res = await fetch("/api/textile/telegram/status");
     if (res.ok) {
-      const raw = (await res.json()) as BackendIngestResponse;
-      return adaptBackendDashboard(raw.dashboard);
+      return adaptTelegramStatus((await res.json()) as RawTelegramStatus);
     }
   } catch {
-    // Fallback to local deterministic ingest
+    // Graceful offline status
   }
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  return runLocalDeterministicIngest(current, input);
+  return {
+    configured: false,
+    mode: "simulator-only",
+    botUsername: null,
+    botLink: null,
+    pollingActive: false,
+    hintUz: "Oflayn rejim — Telegram simulyatori tayyor.",
+  };
 }
 
-export async function resetTextileDemo(): Promise<TextileDashboardData> {
-  try {
-    const res = await fetch("/api/textile/reset", { method: "POST" });
-    if (res.ok) {
-      const raw = (await res.json()) as BackendDashboardResponse;
-      return adaptBackendDashboard(raw);
-    }
-  } catch {
-    // Fallback
+export async function submitBrigadirReport(
+  input: IngestInputPayload
+): Promise<{ parsed: ParsedReport; dashboard: DashboardData; alertCount: number }> {
+  const channel =
+    input.channel ??
+    (input.imageBase64 ? "ledger_photo" : input.audioBase64 ? "telegram_voice" : "telegram_text");
+
+  const res = await fetch("/api/textile/ingest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sender_name: input.senderName ?? "Brigadir (Namangan)",
+      channel,
+      message_text: input.text,
+      image_base64: input.imageBase64 ?? null,
+      image_mime_type: detectImageMime(input.imageBase64),
+      audio_base64: input.audioBase64 ?? null,
+      audio_mime_type: detectAudioMime(input.audioBase64),
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(errText || `Hisobot yuborishda xatolik (${res.status})`);
   }
-  return createInitialDashboard();
+  const raw = (await res.json()) as RawIngestResponse;
+  return {
+    parsed: adaptParsedReport(raw.parsed),
+    dashboard: adaptDashboard(raw.dashboard),
+    alertCount: raw.new_alerts.length,
+  };
+}
+
+export async function runWhatIfSimulation(
+  payload: SimulationRequestPayload
+): Promise<SimulationResult> {
+  const res = await fetch("/api/textile/simulate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Sinov hisoblashda xatolik (${res.status})`);
+  }
+  const raw = (await res.json()) as RawSimulationResponse;
+  return adaptSimulation(raw);
+}
+
+export async function applyWhatIfDecision(
+  payload: SimulationRequestPayload
+): Promise<{ simulation: SimulationResult; dashboard: DashboardData }> {
+  const res = await fetch("/api/textile/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Qarorni saqlashda xatolik (${res.status})`);
+  }
+  const raw = (await res.json()) as RawApplyResponse;
+  return {
+    simulation: adaptSimulation(raw.simulation),
+    dashboard: adaptDashboard(raw.dashboard),
+  };
+}
+
+export async function resetDemoState(): Promise<DashboardData> {
+  const res = await fetch("/api/textile/reset", { method: "POST" });
+  if (!res.ok) {
+    throw new Error(`Asl holatga qaytarib bo'lmadi (${res.status})`);
+  }
+  const raw = (await res.json()) as RawDashboardResponse;
+  return adaptDashboard(raw);
+}
+
+export async function downloadArtifact(kind: "pitch-deck" | "report-pdf"): Promise<void> {
+  const postRes = await fetch(`/api/textile/${kind}`, { method: "POST" });
+  if (!postRes.ok) {
+    throw new Error("Faylni yaratib bo'lmadi (agar PowerPointda ochiq bo'lsa, avval yoping).");
+  }
+  const link = document.createElement("a");
+  link.href = `/api/textile/artifacts/${kind}`;
+  link.download = kind === "pitch-deck" ? "tekstil_ai_pitch_deck.pptx" : "tekstil_ai_report.pdf";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }

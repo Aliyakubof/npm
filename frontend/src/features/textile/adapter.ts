@@ -1,312 +1,404 @@
-import { buildNotebookMockSvgDataUrl } from "./data/presets";
 import type {
-  BrigadirMessage,
-  BrigadirPreset,
-  PripiskaAlert,
-  RiskCashDayPoint,
-  SubcontractorUnit,
-  TextileDashboardData,
+  ActionScenario,
+  BalanceAlertItem,
+  CashflowWeek,
+  DashboardData,
+  DemoPreset,
+  ParsedReport,
+  SimulationResult,
+  SkillLoadItem,
+  StoredReportItem,
+  SubcontractorPartner,
+  TelegramStatus,
   TextileOrder,
-  TrafficLight,
-  WorkforceRoleMetric,
 } from "./types";
 
-interface BackendOrderSummary {
-  order_id: string;
-  client_name: string;
-  product_name: string;
-  business_model: "FOB" | "CMT";
-  line_id: string;
-  total_qty: number;
-  cut_qty: number;
-  sewn_qty: number;
-  qc_passed_qty: number;
-  packed_qty: number;
-  smv_minutes: number;
-  projected_delay_days: number;
-  status: TrafficLight;
-  blocker_reason: string;
-  balance_discrepancy_qty: number;
-  money_at_risk_usd: number;
-  payment_due_days: number;
-}
-
-interface BackendBalanceAlert {
-  order_id: string;
-  line_id: string;
-  discrepancy_qty: number;
-  financial_impact_usd: number;
-  message_uz: string;
-}
-
-interface BackendSkillLoadItem {
-  skill_code: string;
-  skill_label_uz: string;
-  required_count: number;
-  present_count: number;
-  utilization_pct: number;
-  status: TrafficLight;
-}
-
-interface BackendCashflowWeekBucket {
-  week_label: string;
-  cash_gap_usd: number;
-  cash_gap_uzs_mln: number;
-  is_cash_gap: boolean;
-}
-
-interface BackendSubcontractorPartner {
-  partner_id: string;
-  name: string;
-  district: string;
-  specialty: string;
-  free_daily_capacity_qty: number;
-  quality_score_aql: string;
-  verified_by_cluster: boolean;
-}
-
-interface BackendDemoPreset {
-  preset_id: string;
-  badge: string;
-  title_uz: string;
-  channel: string;
-  message_text: string;
-}
-
-interface BackendStoredReportItem {
-  id: number;
-  channel: string;
-  raw_text: string;
-  order_id: string;
-  line_id: string;
-  created_at: string;
-  parsed: {
-    sewn_delta_qty: number;
-    qc_passed_delta_qty: number;
-    absent_overlock: number;
-    absent_raspashivka: number;
-    brigadir_piece_rate_earned_uzs: number;
-    summary_uz: string;
-  };
-}
-
-export interface BackendDashboardResponse {
+export interface RawDashboardResponse {
   factory_name: string;
   currency_rate_uzs: number;
   kpi: {
+    total_orders: number;
     red_count: number;
     yellow_count: number;
     green_count: number;
     total_money_at_risk_usd: number;
+    total_pripiska_units: number;
     peak_cash_gap_uzs_mln: number;
+    peak_cash_gap_week: string;
     overall_efficiency_pct: number;
   };
-  orders: BackendOrderSummary[];
-  balance_alerts: BackendBalanceAlert[];
-  skills: BackendSkillLoadItem[];
-  cashflow_30d: BackendCashflowWeekBucket[];
-  recent_reports: BackendStoredReportItem[];
-  subcontractors: BackendSubcontractorPartner[];
-  presets: BackendDemoPreset[];
+  orders: Array<{
+    order_id: string;
+    client_name: string;
+    product_name: string;
+    business_model: "FOB" | "CMT";
+    line_id: string;
+    total_qty: number;
+    cut_qty: number;
+    sewn_qty: number;
+    qc_passed_qty: number;
+    defect_qty: number;
+    packed_qty: number;
+    remaining_qty: number;
+    smv_minutes: number;
+    assigned_workers: number;
+    present_workers: number;
+    absent_overlock: number;
+    absent_raspashivka: number;
+    daily_capacity_qty: number;
+    deadline_days: number;
+    projected_days_to_finish: number;
+    projected_delay_days: number;
+    status: "RED" | "YELLOW" | "GREEN";
+    bottleneck_stage: string;
+    blocker_reason: string;
+    balance_discrepancy_qty: number;
+    order_value_usd: number;
+    penalty_risk_usd: number;
+    defect_loss_usd: number;
+    money_at_risk_usd: number;
+    payment_due_days: number;
+    piece_rate_uzs: number;
+  }>;
+  balance_alerts: Array<{
+    order_id: string;
+    order_name: string;
+    line_id: string;
+    anomaly_type: string;
+    severity: "CRITICAL" | "WARNING";
+    discrepancy_qty: number;
+    financial_impact_usd: number;
+    message_uz: string;
+  }>;
+  skills: Array<{
+    skill_code: string;
+    skill_label_uz: string;
+    required_count: number;
+    present_count: number;
+    deficit_count: number;
+    utilization_pct: number;
+    status: "RED" | "YELLOW" | "GREEN";
+  }>;
+  cashflow_30d: Array<{
+    week_label: string;
+    planned_inflow_usd: number;
+    projected_inflow_usd: number;
+    outflow_payroll_and_ops_usd: number;
+    net_balance_usd: number;
+    cash_gap_usd: number;
+    cash_gap_uzs_mln: number;
+    payroll_event_uzs_mln: number;
+    is_cash_gap: boolean;
+  }>;
+  recent_reports: Array<{
+    id: number;
+    sender_name: string;
+    channel: "telegram_voice" | "telegram_text" | "ledger_photo";
+    raw_text: string;
+    has_image: boolean;
+    order_id: string;
+    line_id: string;
+    parsed: {
+      order_id: string;
+      line_id: string;
+      sewn_delta_qty: number;
+      qc_passed_delta_qty: number;
+      defect_delta_qty: number;
+      absent_overlock: number;
+      absent_raspashivka: number;
+      blocker_reason: string;
+      brigadir_piece_rate_earned_uzs: number;
+      summary_uz: string;
+    };
+    source_mode: "live-api" | "local-cache" | "deterministic-fallback";
+    latency_ms: number;
+    created_at: string;
+  }>;
+  subcontractors: Array<{
+    partner_id: string;
+    name: string;
+    district: string;
+    specialty: string;
+    free_daily_capacity_qty: number;
+    quality_score_aql: string;
+    cost_per_unit_usd: number;
+    verified_by_cluster: boolean;
+  }>;
+  ai_top_scenarios: Array<{
+    scenario_id: "OVERTIME" | "REALLOCATE" | "SUBCONTRACT";
+    title_uz: string;
+    description_uz: string;
+    extra_cost_usd: number;
+    penalty_saved_usd: number;
+    net_benefit_usd: number;
+    days_recovered: number;
+    recommended_params: {
+      order_id: string;
+      extra_overlock: number;
+      extra_raspashivka: number;
+      overtime_hours: number;
+      subcontract_qty: number;
+      resolve_blocker: boolean;
+    };
+  }>;
+  presets: Array<{
+    preset_id: string;
+    badge: string;
+    title_uz: string;
+    channel: "telegram_voice" | "telegram_text" | "ledger_photo";
+    sender_name: string;
+    message_text: string;
+    expected_highlight_uz: string;
+  }>;
   runtime: {
+    gemini_model: string;
     live_api_configured: boolean;
+    demo_fallback_enabled: boolean;
+    db_mode: string;
   };
 }
 
-export interface BackendIngestResponse {
-  dashboard: BackendDashboardResponse;
+export interface RawSimulationResponse {
+  order_id: string;
+  order_name: string;
+  before_status: "RED" | "YELLOW" | "GREEN";
+  after_status: "RED" | "YELLOW" | "GREEN";
+  before_delay_days: number;
+  after_delay_days: number;
+  days_saved: number;
+  before_money_at_risk_usd: number;
+  after_money_at_risk_usd: number;
+  intervention_cost_usd: number;
+  penalty_saved_usd: number;
+  net_benefit_usd: number;
+  cash_gap_reduced_uzs_mln: number;
+  ai_decision_summary_uz: string;
+  source_mode: "live-api" | "local-cache" | "deterministic-fallback";
+  latency_ms: number;
+  scenarios: RawDashboardResponse["ai_top_scenarios"];
+  projected_cashflow: RawDashboardResponse["cashflow_30d"];
 }
 
-function adaptOrders(raw: BackendDashboardResponse): TextileOrder[] {
-  return raw.orders.map((o) => {
-    const payrollShortfallMlnUzs = Number(
-      ((o.money_at_risk_usd * 0.65 * raw.currency_rate_uzs) / 1_000_000).toFixed(1)
-    );
-    return {
-      id: o.order_id,
-      code: o.order_id,
-      modelName: o.product_name,
-      clientName: o.client_name,
-      orderType: o.business_model,
-      lineName: o.line_id,
-      targetQty: o.total_qty,
-      smvMinutes: o.smv_minutes,
-      stages: {
-        cutting: o.cut_qty,
-        sewing: o.sewn_qty,
-        otk: o.qc_passed_qty,
-        packing: o.packed_qty,
-      },
-      discrepancyQty: o.balance_discrepancy_qty,
-      forecastDelayDays: o.projected_delay_days,
-      moneyAtRiskUsd: Math.round(o.money_at_risk_usd),
-      payrollShortfallMlnUzs,
-      status: o.status,
-      bottleneckNote: o.blocker_reason || "Me'yorda ketmoqda",
-      deadlineLabel: `${o.payment_due_days} kun`,
-    };
-  });
+export interface RawIngestResponse {
+  report_id: number;
+  parsed: RawDashboardResponse["recent_reports"][number]["parsed"];
+  source_mode: "live-api" | "local-cache" | "deterministic-fallback";
+  latency_ms: number;
+  new_alerts: RawDashboardResponse["balance_alerts"];
+  dashboard: RawDashboardResponse;
 }
 
-function adaptTimeline(raw: BackendDashboardResponse): RiskCashDayPoint[] {
-  const buckets = raw.cashflow_30d;
-  if (!buckets.length) {
-    return [];
-  }
-  const points: RiskCashDayPoint[] = [];
-  for (let i = 0; i < 12; i += 1) {
-    const b = buckets[i % buckets.length];
-    const dayNum = i * 2 + 3;
-    const isPayroll = i === 5 || i === 11 || b.is_cash_gap;
-    points.push({
-      dayLabel: String(Math.min(30, dayNum)),
-      riskUsd: Math.max(120, Math.round(raw.kpi.total_money_at_risk_usd * (0.2 + (i % 4) * 0.14))),
-      cashGapMlnUzs: b.cash_gap_uzs_mln > 0 ? Number(b.cash_gap_uzs_mln.toFixed(1)) : Number((4.2 + (i % 3) * 1.8).toFixed(1)),
-      isPayrollDay: isPayroll,
-    });
-  }
-  return points;
+export interface RawApplyResponse {
+  applied: boolean;
+  simulation: RawSimulationResponse;
+  dashboard: RawDashboardResponse;
 }
 
-function adaptMessages(raw: BackendDashboardResponse): BrigadirMessage[] {
-  const ordered = [...raw.recent_reports].reverse();
-  const list: BrigadirMessage[] = [];
-  for (const rep of ordered) {
-    const hhmm = rep.created_at.slice(11, 16) || "16:40";
-    const diff = Math.max(0, rep.parsed.sewn_delta_qty - rep.parsed.qc_passed_delta_qty);
-    list.push({
-      id: `rep-u-${rep.id}`,
-      sender: "brigadir",
-      timestamp: hhmm,
-      text: rep.raw_text,
-      imageDataUrl: rep.channel === "ledger_photo" ? buildNotebookMockSvgDataUrl() : undefined,
-      imageName: rep.channel === "ledger_photo" ? "kunlik_daftar.png" : undefined,
-    });
-    list.push({
-      id: `rep-b-${rep.id}`,
-      sender: "copilot",
-      timestamp: hhmm,
-      text: rep.parsed.summary_uz,
-      parsedTags: {
-        line: `${rep.line_id} · ${rep.order_id}`,
-        sewingQty: rep.parsed.sewn_delta_qty,
-        otkQty: rep.parsed.qc_passed_delta_qty,
-        discrepancyQty: diff,
-        missingWorkers: rep.parsed.absent_overlock + rep.parsed.absent_raspashivka,
-      },
-      pieceRate: {
-        verifiedQty: rep.parsed.qc_passed_delta_qty,
-        totalEarnedUzs: Math.round(rep.parsed.brigadir_piece_rate_earned_uzs),
-        heldQty: diff,
-      },
-    });
-  }
-  return list;
+export interface RawTelegramStatus {
+  configured: boolean;
+  mode: "live-bot-ready" | "simulator-only";
+  bot_username: string | null;
+  bot_link: string | null;
+  polling_active: boolean;
+  hint_uz: string;
 }
 
-function adaptPresets(raw: BackendDashboardResponse): BrigadirPreset[] {
-  return raw.presets.map((p) => {
-    const upper = p.badge.toUpperCase();
-    const badgeType: TrafficLight = upper.includes("XAVFLI")
-      ? "RED"
-      : upper.includes("DIQQAT")
-        ? "YELLOW"
-        : "GREEN";
-    const orderMatch = p.message_text.match(/NMN-\d+/);
-    return {
-      id: p.preset_id,
-      badgeType,
-      shortTag: p.badge,
-      label: p.title_uz,
-      message: p.message_text,
-      orderCode: orderMatch ? orderMatch[0] : "NMN-2401",
-      isNotebookImage: p.channel === "ledger_photo",
-    };
-  });
+function mapScenarios(raw: RawDashboardResponse["ai_top_scenarios"]): ActionScenario[] {
+  return raw.map((s) => ({
+    scenarioId: s.scenario_id,
+    titleUz: s.title_uz,
+    descriptionUz: s.description_uz,
+    extraCostUsd: s.extra_cost_usd,
+    penaltySavedUsd: s.penalty_saved_usd,
+    netBenefitUsd: s.net_benefit_usd,
+    daysRecovered: s.days_recovered,
+    recommendedParams: s.recommended_params,
+  }));
 }
 
-export function adaptBackendDashboard(raw: BackendDashboardResponse): TextileDashboardData {
-  const orders = adaptOrders(raw);
-  const workforce: WorkforceRoleMetric[] = raw.skills.map((s) => ({
-    id: s.skill_code,
-    role: s.skill_label_uz,
-    assigned: s.present_count,
-    required: s.required_count,
-    loadPct: Math.round(s.utilization_pct),
+function mapCashflow(raw: RawDashboardResponse["cashflow_30d"]): CashflowWeek[] {
+  return raw.map((c) => ({
+    weekLabel: c.week_label,
+    plannedInflowUsd: c.planned_inflow_usd,
+    projectedInflowUsd: c.projected_inflow_usd,
+    outflowUsd: c.outflow_payroll_and_ops_usd,
+    netBalanceUsd: c.net_balance_usd,
+    cashGapUsd: c.cash_gap_usd,
+    cashGapUzsMln: c.cash_gap_uzs_mln,
+    payrollEventUzsMln: c.payroll_event_uzs_mln,
+    isCashGap: c.is_cash_gap,
+  }));
+}
+
+export function adaptParsedReport(
+  raw: RawDashboardResponse["recent_reports"][number]["parsed"]
+): ParsedReport {
+  return {
+    orderId: raw.order_id,
+    lineId: raw.line_id,
+    sewnDeltaQty: raw.sewn_delta_qty,
+    qcPassedDeltaQty: raw.qc_passed_delta_qty,
+    defectDeltaQty: raw.defect_delta_qty,
+    absentOverlock: raw.absent_overlock,
+    absentRaspashivka: raw.absent_raspashivka,
+    blockerReason: raw.blocker_reason,
+    brigadirPieceRateEarnedUzs: raw.brigadir_piece_rate_earned_uzs,
+    summaryUz: raw.summary_uz,
+  };
+}
+
+export function adaptDashboard(raw: RawDashboardResponse): DashboardData {
+  const orders: TextileOrder[] = raw.orders.map((o) => ({
+    id: o.order_id,
+    clientName: o.client_name,
+    productName: o.product_name,
+    businessModel: o.business_model,
+    lineId: o.line_id,
+    totalQty: o.total_qty,
+    cutQty: o.cut_qty,
+    sewnQty: o.sewn_qty,
+    qcPassedQty: o.qc_passed_qty,
+    defectQty: o.defect_qty,
+    packedQty: o.packed_qty,
+    remainingQty: o.remaining_qty,
+    smvMinutes: o.smv_minutes,
+    assignedWorkers: o.assigned_workers,
+    presentWorkers: o.present_workers,
+    absentOverlock: o.absent_overlock,
+    absentRaspashivka: o.absent_raspashivka,
+    dailyCapacityQty: o.daily_capacity_qty,
+    deadlineDays: o.deadline_days,
+    projectedDaysToFinish: o.projected_days_to_finish,
+    projectedDelayDays: o.projected_delay_days,
+    status: o.status,
+    bottleneckStage: o.bottleneck_stage,
+    blockerReason: o.blocker_reason,
+    balanceDiscrepancyQty: o.balance_discrepancy_qty,
+    orderValueUsd: o.order_value_usd,
+    penaltyRiskUsd: o.penalty_risk_usd,
+    defectLossUsd: o.defect_loss_usd,
+    moneyAtRiskUsd: o.money_at_risk_usd,
+    paymentDueDays: o.payment_due_days,
+    pieceRateUzs: o.piece_rate_uzs,
+  }));
+
+  const balanceAlerts: BalanceAlertItem[] = raw.balance_alerts.map((a) => ({
+    orderId: a.order_id,
+    orderName: a.order_name,
+    lineId: a.line_id,
+    anomalyType: a.anomaly_type,
+    severity: a.severity,
+    discrepancyQty: a.discrepancy_qty,
+    financialImpactUsd: a.financial_impact_usd,
+    messageUz: a.message_uz,
+  }));
+
+  const skills: SkillLoadItem[] = raw.skills.map((s) => ({
+    skillCode: s.skill_code,
+    skillLabelUz: s.skill_label_uz,
+    requiredCount: s.required_count,
+    presentCount: s.present_count,
+    deficitCount: s.deficit_count,
+    utilizationPct: s.utilization_pct,
     status: s.status,
   }));
 
-  const subcontractors: SubcontractorUnit[] = raw.subcontractors.map((sub) => {
-    const loadPct = Math.max(68, Math.min(94, 100 - Math.round(sub.free_daily_capacity_qty / 20)));
-    const qMatch = sub.quality_score_aql.match(/[\d.]+/);
-    const qualityPct = qMatch ? Number(qMatch[0]) : 98.2;
-    return {
-      id: sub.partner_id,
-      name: sub.name,
-      city: sub.district,
-      activeOrderCode: sub.specialty,
-      capacityPct: loadPct,
-      delayDays: 0,
-      qualityPct,
-      status: "GREEN",
-      isolatedNote: `${sub.free_daily_capacity_qty} dona/kun bo'sh quvvat`,
-    };
-  });
+  const recentReports: StoredReportItem[] = raw.recent_reports.map((r) => ({
+    id: r.id,
+    senderName: r.sender_name,
+    channel: r.channel,
+    rawText: r.raw_text,
+    hasImage: r.has_image,
+    orderId: r.order_id,
+    lineId: r.line_id,
+    parsed: adaptParsedReport(r.parsed),
+    sourceMode: r.source_mode,
+    latencyMs: r.latency_ms,
+    createdAt: r.created_at,
+  }));
 
-  const topAlert = raw.balance_alerts[0];
-  const alertOrder = topAlert
-    ? orders.find((o) => o.code === topAlert.order_id)
-    : undefined;
+  const subcontractors: SubcontractorPartner[] = raw.subcontractors.map((p) => ({
+    partnerId: p.partner_id,
+    name: p.name,
+    district: p.district,
+    specialty: p.specialty,
+    freeDailyCapacityQty: p.free_daily_capacity_qty,
+    qualityScore: p.quality_score_aql,
+    costPerUnitUsd: p.cost_per_unit_usd,
+    verifiedByCluster: p.verified_by_cluster,
+  }));
 
-  const pripiskaAlert: PripiskaAlert = topAlert
-    ? {
-        active: true,
-        orderCode: topAlert.order_id,
-        lineName: topAlert.line_id,
-        sewingQty: alertOrder?.stages.sewing ?? 420,
-        otkQty: alertOrder?.stages.otk ?? 340,
-        diffQty: topAlert.discrepancy_qty,
-        moneyAtRiskUsd: Math.round(topAlert.financial_impact_usd),
-        headline: `${topAlert.discrepancy_qty} dona hisob farqi / pripiska (${topAlert.line_id} · ${topAlert.order_id})`,
-        detail: topAlert.message_uz,
-      }
-    : {
-        active: false,
-        orderCode: "",
-        lineName: "",
-        sewingQty: 0,
-        otkQty: 0,
-        diffQty: 0,
-        moneyAtRiskUsd: 0,
-        headline: "Balans barqaror",
-        detail: "Bo'g'inlararo tafovut topilmadi.",
-      };
-
-  const avgWorkforceLoadPct = Math.round(
-    workforce.reduce((sum, w) => sum + w.loadPct, 0) / Math.max(1, workforce.length)
-  );
+  const presets: DemoPreset[] = raw.presets.map((pr) => ({
+    presetId: pr.preset_id,
+    badge: pr.badge,
+    titleUz: pr.title_uz,
+    channel: pr.channel,
+    senderName: pr.sender_name,
+    messageText: pr.message_text,
+    expectedHighlightUz: pr.expected_highlight_uz,
+  }));
 
   return {
     factoryName: raw.factory_name,
-    totalMoneyAtRiskUsd: Math.round(raw.kpi.total_money_at_risk_usd),
-    payrollShortfallMlnUzs: Number(raw.kpi.peak_cash_gap_uzs_mln.toFixed(1)),
-    nextPayrollDays: 4,
-    avgWorkforceLoadPct,
-    redOrdersCount: raw.kpi.red_count,
-    yellowOrdersCount: raw.kpi.yellow_count,
-    greenOrdersCount: raw.kpi.green_count,
-    missingOperatorsCount: workforce.reduce(
-      (sum, w) => sum + Math.max(0, w.required - w.assigned),
-      0
-    ),
-    idleLinesCount: 1,
-    pripiskaAlert,
+    currencyRateUzs: raw.currency_rate_uzs,
+    kpi: {
+      totalOrders: raw.kpi.total_orders,
+      redCount: raw.kpi.red_count,
+      yellowCount: raw.kpi.yellow_count,
+      greenCount: raw.kpi.green_count,
+      totalMoneyAtRiskUsd: raw.kpi.total_money_at_risk_usd,
+      totalPripiskaUnits: raw.kpi.total_pripiska_units,
+      peakCashGapUzsMln: raw.kpi.peak_cash_gap_uzs_mln,
+      peakCashGapWeek: raw.kpi.peak_cash_gap_week,
+      overallEfficiencyPct: raw.kpi.overall_efficiency_pct,
+    },
     orders,
-    riskTimeline: adaptTimeline(raw),
-    workforce,
+    balanceAlerts,
+    skills,
+    cashflow30d: mapCashflow(raw.cashflow_30d),
+    recentReports,
     subcontractors,
-    messages: adaptMessages(raw),
-    presets: adaptPresets(raw),
-    dataSourceMode: raw.runtime.live_api_configured ? "live-api" : "deterministic-fallback",
+    aiTopScenarios: mapScenarios(raw.ai_top_scenarios),
+    presets,
+    runtime: {
+      geminiModel: raw.runtime.gemini_model,
+      liveApiConfigured: raw.runtime.live_api_configured,
+      demoFallbackEnabled: raw.runtime.demo_fallback_enabled,
+      dbMode: raw.runtime.db_mode,
+    },
+  };
+}
+
+export function adaptSimulation(raw: RawSimulationResponse): SimulationResult {
+  return {
+    orderId: raw.order_id,
+    orderName: raw.order_name,
+    beforeStatus: raw.before_status,
+    afterStatus: raw.after_status,
+    beforeDelayDays: raw.before_delay_days,
+    afterDelayDays: raw.after_delay_days,
+    daysSaved: raw.days_saved,
+    beforeMoneyAtRiskUsd: raw.before_money_at_risk_usd,
+    afterMoneyAtRiskUsd: raw.after_money_at_risk_usd,
+    interventionCostUsd: raw.intervention_cost_usd,
+    penaltySavedUsd: raw.penalty_saved_usd,
+    netBenefitUsd: raw.net_benefit_usd,
+    cashGapReducedUzsMln: raw.cash_gap_reduced_uzs_mln,
+    aiDecisionSummaryUz: raw.ai_decision_summary_uz,
+    sourceMode: raw.source_mode,
+    latencyMs: raw.latency_ms,
+    scenarios: mapScenarios(raw.scenarios),
+    projectedCashflow: mapCashflow(raw.projected_cashflow),
+  };
+}
+
+export function adaptTelegramStatus(raw: RawTelegramStatus): TelegramStatus {
+  return {
+    configured: raw.configured,
+    mode: raw.mode,
+    botUsername: raw.bot_username,
+    botLink: raw.bot_link,
+    pollingActive: raw.polling_active,
+    hintUz: raw.hint_uz,
   };
 }

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
-import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import {
-  checkLiveAiMode,
-  ingestBrigadirReport,
-  loadTextileDashboard,
-  resetTextileDemo,
+  downloadArtifact,
+  fetchDashboard,
+  fetchTelegramStatus,
+  resetDemoState,
+  submitBrigadirReport,
 } from "./features/textile/api";
 import { BrigadirPage } from "./features/textile/components/brigadir/BrigadirPage";
 import { ClusterPage } from "./features/textile/components/cluster/ClusterPage";
@@ -12,80 +13,115 @@ import { Sidebar } from "./features/textile/components/layout/Sidebar";
 import { TopBar } from "./features/textile/components/layout/TopBar";
 import { OrdersPage } from "./features/textile/components/orders/OrdersPage";
 import { OverviewPage } from "./features/textile/components/overview/OverviewPage";
-import {
-  applySimulationToDashboard,
-  createBaselineSimulationParams,
-} from "./features/textile/data/simulator";
-import { DICTIONARY } from "./features/textile/i18n";
+import { DICT } from "./features/textile/i18n";
 import { getCanonicalPath, resolvePageFromPath } from "./features/textile/router";
 import type {
+  DashboardData,
   DashboardViewState,
-  IngestInput,
+  IngestInputPayload,
   LanguageCode,
   PageId,
-  SimulationParams,
+  TelegramStatus,
+  ToastNotice,
 } from "./features/textile/types";
 
-const LANG_KEY = "tekstil_copilot_lang";
+const LANG_KEY = "tekstil_minimal_lang";
 
-function getInitialLanguage(): LanguageCode {
+function getInitialLang(): LanguageCode {
   try {
     const saved = window.localStorage.getItem(LANG_KEY);
     if (saved === "uz" || saved === "ru" || saved === "en") {
       return saved;
     }
   } catch {
-    // Ignore storage restriction
+    // Ignore storage access errors
   }
   return "uz";
 }
 
 export function App(): React.JSX.Element {
-  const [lang, setLang] = useState<LanguageCode>(getInitialLanguage);
+  const [lang, setLang] = useState<LanguageCode>(getInitialLang);
   const [activePage, setActivePage] = useState<PageId>(() =>
     resolvePageFromPath(window.location.pathname)
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [liveAiEnabled, setLiveAiEnabled] = useState<boolean>(false);
+  const [mobileOpen, setMobileOpen] = useState<boolean>(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string>("NMN-2401");
   const [viewState, setViewState] = useState<DashboardViewState>({ kind: "loading" });
-  const [simParams, setSimParams] = useState<SimulationParams>(() =>
-    createBaselineSimulationParams("ord-304")
-  );
+  const [telegram, setTelegram] = useState<TelegramStatus>({
+    configured: false,
+    mode: "simulator-only",
+    botUsername: null,
+    botLink: null,
+    pollingActive: false,
+    hintUz: "",
+  });
+  const [toast, setToast] = useState<ToastNotice | null>(null);
+  const lastReportIdRef = useRef<number>(0);
 
-  const t = DICTIONARY[lang];
+  const t = DICT[lang];
+
+  function pushToast(tone: ToastNotice["tone"], text: string): void {
+    const id = Date.now();
+    setToast({ id, tone, text });
+    window.setTimeout(() => {
+      setToast((curr) => (curr && curr.id === id ? null : curr));
+    }, 3600);
+  }
 
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
+  // URL routing sync
   useEffect(() => {
-    const initialPage = resolvePageFromPath(window.location.pathname);
-    const canonical = getCanonicalPath(initialPage);
+    const initial = resolvePageFromPath(window.location.pathname);
+    const canonical = getCanonicalPath(initial);
     if (window.location.pathname !== canonical) {
       window.history.replaceState(null, "", canonical);
     }
-
-    function handlePopState(): void {
+    function onPop(): void {
       setActivePage(resolvePageFromPath(window.location.pathname));
     }
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Keyboard shortcuts (1-4 switch sections when not typing)
+  useEffect(() => {
+    const map: Record<string, PageId> = {
+      "1": "overview",
+      "2": "orders",
+      "3": "brigadir",
+      "4": "cluster",
+    };
+    function onKey(e: KeyboardEvent): void {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      const next = map[e.key];
+      if (next) {
+        handleNavigate(next);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   async function initLoad(): Promise<void> {
     setViewState({ kind: "loading" });
     try {
-      const [liveAi, data] = await Promise.all([
-        checkLiveAiMode(),
-        loadTextileDashboard(),
-      ]);
-      setLiveAiEnabled(liveAi);
-      setViewState({ kind: "ready", data });
-      setSimParams(createBaselineSimulationParams(data.orders[0]?.id ?? "ord-304"));
+      const [dash, tg] = await Promise.all([fetchDashboard(), fetchTelegramStatus()]);
+      lastReportIdRef.current = dash.recentReports[0]?.id ?? 0;
+      setTelegram(tg);
+      setViewState({ kind: "ready", data: dash });
+      if (dash.orders[0]) {
+        setSelectedOrderId(dash.orders[0].id);
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to load dashboard";
-      setViewState({ kind: "error", message: msg });
+      const message = err instanceof Error ? err.message : "Ma'lumot yuklanmadi";
+      setViewState({ kind: "error", message });
     }
   }
 
@@ -93,101 +129,126 @@ export function App(): React.JSX.Element {
     void initLoad();
   }, []);
 
+  // Quiet 4-second live sync so phone @Textile_1_bot updates appear automatically
   useEffect(() => {
     if (viewState.kind !== "ready") {
       return;
     }
     const timer = window.setInterval(() => {
-      void loadTextileDashboard()
+      void fetchDashboard()
         .then((fresh) => {
+          const newestId = fresh.recentReports[0]?.id ?? 0;
+          if (newestId > lastReportIdRef.current) {
+            lastReportIdRef.current = newestId;
+            pushToast("info", t.toasts.newTelegramArrived);
+          }
           setViewState((curr) =>
             curr.kind === "ready" ? { kind: "ready", data: fresh } : curr
           );
         })
         .catch(() => {
-          // Keep current state when offline
+          // Stay calm if temporarily offline
         });
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [viewState.kind]);
+  }, [viewState.kind, t.toasts.newTelegramArrived]);
 
   function handleLanguageChange(nextLang: LanguageCode): void {
     setLang(nextLang);
     try {
       window.localStorage.setItem(LANG_KEY, nextLang);
     } catch {
-      // Ignore storage restriction
+      // Ignore storage error
     }
   }
 
   function handleNavigate(page: PageId, orderId?: string): void {
-    const targetPath = getCanonicalPath(page);
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState(null, "", targetPath);
+    const canonical = getCanonicalPath(page);
+    if (window.location.pathname !== canonical) {
+      window.history.pushState(null, "", canonical);
     }
     setActivePage(page);
     if (orderId) {
-      setSimParams((prev) => ({ ...prev, orderId }));
+      setSelectedOrderId(orderId);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function handleIngest(input: IngestInput): Promise<void> {
+  async function handleIngest(input: IngestInputPayload): Promise<void> {
     if (viewState.kind !== "ready") {
       return;
     }
-    const previous = viewState.data;
-    setViewState({ kind: "busy", data: previous });
+    const prev = viewState.data;
+    setViewState({ kind: "busy", data: prev });
     try {
-      const updated = await ingestBrigadirReport(previous, input);
-      setViewState({ kind: "ready", data: updated });
-      const matched = updated.orders.find((o) => o.code === updated.pripiskaAlert.orderCode);
-      if (matched) {
-        setSimParams(createBaselineSimulationParams(matched.id));
-      }
-    } catch {
-      setViewState({ kind: "ready", data: previous });
+      const res = await submitBrigadirReport(input);
+      lastReportIdRef.current = res.dashboard.recentReports[0]?.id ?? lastReportIdRef.current;
+      setViewState({ kind: "ready", data: res.dashboard });
+      setSelectedOrderId(res.parsed.orderId);
+      pushToast(
+        res.alertCount > 0 ? "warning" : "success",
+        res.alertCount > 0
+          ? `${res.parsed.orderId}: ${res.parsed.summaryUz}`
+          : t.toasts.reportAccepted
+      );
+    } catch (err) {
+      setViewState({ kind: "ready", data: prev });
+      pushToast("warning", err instanceof Error ? err.message : "Hisobot yuborilmadi");
     }
   }
 
-  async function handleResetDemo(): Promise<void> {
+  function handleDecisionApplied(fresh: DashboardData, orderId: string): void {
+    setViewState({ kind: "ready", data: fresh });
+    setSelectedOrderId(orderId);
+    pushToast("success", t.toasts.decisionApplied);
+  }
+
+  async function handleReset(): Promise<void> {
     if (viewState.kind === "loading" || viewState.kind === "error") {
       void initLoad();
       return;
     }
-    const previous = viewState.data;
-    setViewState({ kind: "busy", data: previous });
+    const prev = viewState.data;
+    setViewState({ kind: "busy", data: prev });
     try {
-      const fresh = await resetTextileDemo();
+      const fresh = await resetDemoState();
+      lastReportIdRef.current = 0;
       setViewState({ kind: "ready", data: fresh });
-      setSimParams(createBaselineSimulationParams(fresh.orders[0]?.id ?? "ord-304"));
+      if (fresh.orders[0]) {
+        setSelectedOrderId(fresh.orders[0].id);
+      }
+      pushToast("info", t.toasts.resetDone);
     } catch {
-      setViewState({ kind: "ready", data: previous });
+      setViewState({ kind: "ready", data: prev });
+    }
+  }
+
+  async function handleDownload(kind: "pitch-deck" | "report-pdf"): Promise<void> {
+    try {
+      await downloadArtifact(kind);
+      pushToast("success", kind === "report-pdf" ? t.toasts.exportedPdf : t.toasts.exportedPptx);
+    } catch (err) {
+      pushToast("warning", err instanceof Error ? err.message : "Yuklab olib bo'lmadi");
     }
   }
 
   const busy = viewState.kind === "busy" || viewState.kind === "loading";
-  const baselineData =
+  const activeData =
     viewState.kind === "ready" || viewState.kind === "busy" ? viewState.data : null;
 
-  const simulated = baselineData
-    ? applySimulationToDashboard(baselineData, simParams)
-    : null;
-
-  const activeData = simulated?.dashboard ?? null;
-
   return (
-    <div className="min-h-screen w-full flex items-start bg-[#F8FAFC]">
+    <div className="min-h-screen w-full flex items-start bg-[#FAFAFA]">
       <Sidebar
         activePage={activePage}
         t={t}
-        redOrdersCount={activeData?.redOrdersCount ?? 0}
-        liveAiEnabled={liveAiEnabled}
+        redOrdersCount={activeData?.kpi.redCount ?? 0}
+        telegram={telegram}
         collapsed={sidebarCollapsed}
-        mobileOpen={mobileMenuOpen}
+        mobileOpen={mobileOpen}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-        onSelectPage={(page) => handleNavigate(page)}
-        onCloseMobile={() => setMobileMenuOpen(false)}
+        onSelectPage={(p) => handleNavigate(p)}
+        onCloseMobile={() => setMobileOpen(false)}
+        onDownload={(kind) => void handleDownload(kind)}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -196,77 +257,88 @@ export function App(): React.JSX.Element {
           lang={lang}
           t={t}
           busy={busy}
+          liveApiReady={Boolean(activeData?.runtime.liveApiConfigured)}
           onLanguageChange={handleLanguageChange}
-          onResetDemo={() => void handleResetDemo()}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onResetDemo={() => void handleReset()}
+          onOpenMobileMenu={() => setMobileOpen(true)}
         />
 
-        <main className="flex-1 min-w-0 w-full p-5 sm:p-6 max-w-[1440px] mx-auto">
+        <main className="flex-1 min-w-0 w-full max-w-[1320px] mx-auto px-4 sm:px-8 py-6">
           {viewState.kind === "loading" && (
-            <div className="enterprise-card rounded-xl p-12 flex items-center justify-center gap-3 text-sm font-semibold text-slate-600">
-              <Loader2 className="h-5 w-5 animate-spin text-[#10B981]" />
+            <div className="surface-card rounded-xl py-16 flex items-center justify-center gap-2.5 text-sm text-[#5A6070]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#0F5132]" />
               <span>{t.loading}</span>
             </div>
           )}
 
           {viewState.kind === "error" && (
-            <div className="enterprise-card rounded-xl p-12 flex flex-col items-center justify-center gap-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#991B1B]">
-                <AlertTriangle className="h-5 w-5" />
+            <div className="surface-card rounded-xl py-14 flex flex-col items-center justify-center gap-3 text-center px-6">
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#B42318]">
+                <AlertCircle className="h-4 w-4" />
                 <span>{viewState.message}</span>
               </div>
               <button
                 type="button"
                 onClick={() => void initLoad()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F5132] text-white text-xs font-medium cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                {t.retry}
+                <span>{t.retry}</span>
               </button>
             </div>
           )}
 
-          {baselineData && activeData && simulated && (
-            <>
-              {activePage === "overview" && (
-                <OverviewPage
-                  lang={lang}
-                  t={t}
-                  data={activeData}
-                  onNavigate={handleNavigate}
-                />
-              )}
-              {activePage === "brigadir" && (
-                <BrigadirPage
-                  lang={lang}
-                  t={t}
-                  messages={activeData.messages}
-                  presets={activeData.presets}
-                  busy={busy}
-                  onSendIngest={(input) => void handleIngest(input)}
-                />
-              )}
-              {activePage === "orders" && (
-                <OrdersPage
-                  lang={lang}
-                  t={t}
-                  baselineData={baselineData}
-                  activeData={activeData}
-                  simParams={simParams}
-                  simOutcome={simulated.outcome}
-                  onChangeSimParams={setSimParams}
-                  onResetWhatIf={() =>
-                    setSimParams(createBaselineSimulationParams(simParams.orderId))
-                  }
-                />
-              )}
-              {activePage === "cluster" && (
-                <ClusterPage lang={lang} t={t} data={activeData} />
-              )}
-            </>
+          {activeData && activePage === "overview" && (
+            <OverviewPage t={t} data={activeData} onNavigate={handleNavigate} />
+          )}
+
+          {activeData && activePage === "orders" && (
+            <OrdersPage
+              t={t}
+              data={activeData}
+              selectedOrderId={selectedOrderId}
+              onSelectOrder={setSelectedOrderId}
+              onDecisionApplied={handleDecisionApplied}
+            />
+          )}
+
+          {activeData && activePage === "brigadir" && (
+            <BrigadirPage
+              t={t}
+              data={activeData}
+              telegram={telegram}
+              busy={busy}
+              onSendIngest={handleIngest}
+              onNavigate={handleNavigate}
+            />
+          )}
+
+          {activeData && activePage === "cluster" && (
+            <ClusterPage t={t} data={activeData} />
           )}
         </main>
       </div>
+
+      {/* Subtle Minimalist Toast Feedback */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border px-4 py-3 text-xs font-medium flex items-center gap-2.5 shadow-sm ${
+            toast.tone === "warning"
+              ? "bg-[#FFFAEB] border-[#FEDF89] text-[#7A2E0E]"
+              : toast.tone === "success"
+                ? "bg-[#EEF7F2] border-[#CBEAD9] text-[#0F5132]"
+                : "bg-white border-[#E8E8EC] text-[#111318]"
+          }`}
+        >
+          {toast.tone === "warning" ? (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0F5132]" />
+          )}
+          <span className="leading-snug">{toast.text}</span>
+        </div>
+      )}
     </div>
   );
 }
