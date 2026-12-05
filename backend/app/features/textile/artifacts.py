@@ -51,15 +51,16 @@ def _norm_uz(text: str) -> str:
 
 
 def _resolve_pdf_fonts() -> tuple[str, str]:
-    """Use Windows Segoe UI TTF when available for crisp Uzbek rendering, else Helvetica."""
-    reg = Path(r"C:\Windows\Fonts\segoeui.ttf")
-    bold = Path(r"C:\Windows\Fonts\segoeuib.ttf")
+    """Resolve bundled NotoSans TTF fonts relative to backend/assets/fonts, else Helvetica."""
+    fonts_dir = Path(__file__).resolve().parents[3] / "assets" / "fonts"
+    reg = fonts_dir / "NotoSans-Regular.ttf"
+    bold = fonts_dir / "NotoSans-Bold.ttf"
     if reg.exists() and bold.exists():
-        if "SegoeUI" not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont("SegoeUI", str(reg)))
-        if "SegoeUI-Bold" not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont("SegoeUI-Bold", str(bold)))
-        return "SegoeUI", "SegoeUI-Bold"
+        if "NotoSans" not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont("NotoSans", str(reg)))
+        if "NotoSans-Bold" not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont("NotoSans-Bold", str(bold)))
+        return "NotoSans", "NotoSans-Bold"
     return "Helvetica", "Helvetica-Bold"
 
 
@@ -467,7 +468,7 @@ def generate_textile_pitch_deck(dash: DashboardResponse) -> TextileArtifactRespo
 
 
 def generate_textile_pdf_report(dash: DashboardResponse) -> TextileArtifactResponse:
-    """Generate a clean, human-readable Uzbek director PDF brief using Segoe UI typography."""
+    """Generate a clean, human-readable Uzbek director PDF brief using Noto Sans typography."""
     settings = get_settings()
     out_path: Path = settings.artifacts_dir / "tekstil_ai_report.pdf"
     font_reg, font_bold = _resolve_pdf_fonts()

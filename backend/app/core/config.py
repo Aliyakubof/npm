@@ -21,7 +21,7 @@ DEFAULT_PUBLIC_APP_URL: str = "http://localhost:5173"
 class Settings:
     """Runtime settings resolved from environment variables and .env files."""
 
-    app_name: str = "Hackathon Command Core"
+    app_name: str = "Tekstil Yordamchi"
     version: str = "1.0.0"
     db_path: Path = DEFAULT_DATA_DIR / "hackathon.db"
     cache_path: Path = DEFAULT_DATA_DIR / "ai_cache.json"
@@ -31,8 +31,8 @@ class Settings:
     gemini_model: str = "gemini-4-hydrogen"
     demo_fallback: bool = True
     ai_timeout_seconds: float = 6.0
-    admin_username: str = "admin"
-    admin_password: str = "admin123"
+    admin_username: str = ""
+    admin_password: str = ""
     admin_display_name: str = "Rahbar"
     telegram_bot_token: str = ""
     telegram_job_channel: str = TELEGRAM_JOB_CHANNEL
@@ -62,9 +62,6 @@ def get_settings() -> Settings:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     vertex_env = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").strip().lower()
     use_vertexai = vertex_env in {"1", "true", "yes"}
-
-    default_admin_user = "" if "PYTEST_CURRENT_TEST" in os.environ else "admin"
-    default_admin_pass = "" if "PYTEST_CURRENT_TEST" in os.environ else "admin123"
 
     admin_username = os.getenv("ADMIN_USERNAME", "").strip()
     admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
@@ -105,8 +102,10 @@ def get_settings() -> Settings:
         if telegram_job_channel and not os.getenv("TELEGRAM_JOB_CHANNEL", "").strip():
             os.environ["TELEGRAM_JOB_CHANNEL"] = telegram_job_channel
 
-    admin_username = admin_username or default_admin_user
-    admin_password = admin_password or default_admin_pass
+    if not admin_username or not admin_password:
+        raise RuntimeError(
+            "ADMIN_USERNAME and ADMIN_PASSWORD must be configured in environment variables or .env."
+        )
 
     return Settings(
         db_path=db_path,
