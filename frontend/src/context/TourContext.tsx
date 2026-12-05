@@ -11,6 +11,7 @@ export type TourStepId =
   | "floor-telegram"
   | "floor-composer"
   | "floor-feed"
+  | "opp-agent"
   | "opp-skills"
   | "opp-export"
   | "opp-grants";
@@ -24,7 +25,7 @@ const PAGE_CANDIDATE_STEPS: Record<TourPage, ReadonlyArray<TourStepId>> = {
     "control-bottom",
   ],
   floor: ["floor-telegram", "floor-composer", "floor-feed"],
-  opportunities: ["opp-skills", "opp-export", "opp-grants"],
+  opportunities: ["opp-agent", "opp-skills", "opp-export", "opp-grants"],
 };
 
 const ALL_PAGES: ReadonlyArray<TourPage> = ["control", "floor", "opportunities"];

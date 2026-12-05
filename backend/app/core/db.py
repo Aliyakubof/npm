@@ -156,6 +156,19 @@ CREATE TABLE IF NOT EXISTS textile_pulse_moods (
 );
 
 CREATE INDEX IF NOT EXISTS idx_textile_pulse_moods_id ON textile_pulse_moods(id DESC);
+
+CREATE TABLE IF NOT EXISTS textile_candidates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    skill TEXT NOT NULL,
+    experience_years INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'INTERVIEW', 'HIRED', 'REJECTED')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_textile_candidates_created_at ON textile_candidates(id DESC);
 """
 
 

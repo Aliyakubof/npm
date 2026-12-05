@@ -46,6 +46,7 @@
 
   body {
     min-height: 100vh;
+    overflow-x: clip;
     background-color: var(--color-osmon);
     color: var(--color-siyoh);
   }
@@ -176,6 +177,12 @@
   box-shadow:
     0 0 0 2px #10b981,
     0 24px 48px -12px rgba(15, 23, 42, 0.28);
+}
+
+@media (max-width: 639px) {
+  .tour-card-active {
+    scale: 1.008;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

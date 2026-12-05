@@ -26,6 +26,7 @@ import {
 import { FloorReportView } from "./features/textile/components/brigadir/FloorReportView";
 import { HomeView } from "./features/textile/components/overview/HomeView";
 import { OpportunitiesView } from "./features/opportunities/components/OpportunitiesView";
+import { PublicApplyView } from "./features/opportunities/components/PublicApplyView";
 import type {
   DashboardData,
   DashboardViewState,
@@ -59,6 +60,16 @@ function readInitialUrlState(): { tab: SimpleTab; orderId: string } {
 }
 
 export function App(): React.JSX.Element {
+  const isPublicApply =
+    window.location.pathname === "/apply" ||
+    window.location.pathname.startsWith("/apply/");
+  if (isPublicApply) {
+    return <PublicApplyView />;
+  }
+  return <ManagerDashboardShell />;
+}
+
+function ManagerDashboardShell(): React.JSX.Element {
   const { lang, setLang, t, tr } = useLanguage();
   const {
     isOpen: tourOpen,
@@ -102,7 +113,10 @@ export function App(): React.JSX.Element {
   async function initLoad(): Promise<void> {
     setViewState({ kind: "loading" });
     try {
-      const [dash, tg] = await Promise.all([fetchDashboard(), fetchTelegramStatus()]);
+      const [dash, tg] = await Promise.all([
+        fetchDashboard(),
+        fetchTelegramStatus(),
+      ]);
       lastReportIdRef.current = dash.recentReports[0]?.id ?? 0;
       setTelegram(tg);
       setViewState({ kind: "ready", data: dash });
@@ -115,6 +129,17 @@ export function App(): React.JSX.Element {
         kind: "error",
         message: err instanceof Error ? err.message : tRef.current.connectError,
       });
+    }
+  }
+
+  async function refreshDashboardSilently(): Promise<void> {
+    try {
+      const [fresh, freshTg] = await Promise.all([fetchDashboard(), fetchTelegramStatus()]);
+      lastReportIdRef.current = fresh.recentReports[0]?.id ?? lastReportIdRef.current;
+      setTelegram(freshTg);
+      setViewState({ kind: "ready", data: fresh });
+    } catch {
+      // Keep current dashboard snapshot if background refresh fails
     }
   }
 
@@ -323,36 +348,33 @@ export function App(): React.JSX.Element {
       </a>
 
       {/* Clean Architectural Product Header */}
-      <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E2E8F0]">
-        <div className="w-full max-w-7xl mx-auto px-6 h-full flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0 shrink-0">
+      <header className="sticky top-0 z-30 bg-white border-b border-[#E2E8F0]">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 lg:gap-4">
+          <div className="order-1 flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 lg:flex-initial lg:shrink-0">
             <img
               src="/logo.png?v=2"
               alt={t.appName}
               width={40}
               height={40}
-              className="w-10 h-10 rounded-lg border border-[#E2E8F0] bg-white object-contain p-0.5 shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[#E2E8F0] bg-white object-contain p-0.5 shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="text-[15px] font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
+              <h1 className="text-sm sm:text-[15px] font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
                 {t.appName}
               </h1>
-              <div className="text-xs text-[#64748B] leading-tight truncate hidden sm:block">
-                {activeData ? tr(activeData.factoryName) : t.defaultFactory}
-              </div>
             </div>
           </div>
 
           {/* Crisp Segmented Navigation Tabs */}
           <nav
             aria-label="Navigation"
-            className="bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] flex items-center gap-1 shrink-0"
+            className="order-3 lg:order-2 w-full lg:w-auto bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] flex items-center gap-1 lg:shrink-0 overflow-x-auto"
           >
             <button
               type="button"
               aria-current={tab === "control" ? "page" : undefined}
               onClick={() => handleSelectTab("control")}
-              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "control"
+              className={`flex-auto lg:flex-none font-medium rounded-lg px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "control"
                 ? "bg-[#10B981] text-white shadow-xs"
                 : "text-[#475569] hover:text-[#0F172A]"
                 }`}
@@ -363,7 +385,7 @@ export function App(): React.JSX.Element {
               type="button"
               aria-current={tab === "floor" ? "page" : undefined}
               onClick={() => handleSelectTab("floor")}
-              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${tab === "floor"
+              className={`flex-auto lg:flex-none font-medium rounded-lg px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer inline-flex items-center justify-center gap-1.5 ${tab === "floor"
                 ? "bg-[#10B981] text-white shadow-xs"
                 : "text-[#475569] hover:text-[#0F172A]"
                 }`}
@@ -382,7 +404,7 @@ export function App(): React.JSX.Element {
               type="button"
               aria-current={tab === "opportunities" ? "page" : undefined}
               onClick={() => handleSelectTab("opportunities")}
-              className={`font-medium rounded-lg px-4 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "opportunities"
+              className={`flex-auto lg:flex-none font-medium rounded-lg px-2.5 sm:px-4 py-1.5 text-xs sm:text-sm whitespace-nowrap transition-colors duration-150 cursor-pointer ${tab === "opportunities"
                 ? "bg-[#10B981] text-white shadow-xs"
                 : "text-[#475569] hover:text-[#0F172A]"
                 }`}
@@ -392,13 +414,13 @@ export function App(): React.JSX.Element {
           </nav>
 
           {/* Compact Utilities + Language Switcher */}
-          <div className="flex items-center justify-end gap-2 shrink-0">
+          <div className="order-2 lg:order-3 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
             {telegram.botLink && (
               <a
                 href={telegram.botLink}
                 target="_blank"
                 rel="noreferrer"
-                className="hidden lg:inline-flex items-center gap-1.5 border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors duration-150"
+                className="hidden xl:inline-flex items-center gap-1.5 border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors duration-150"
               >
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#10B981]" />
                 <Send aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
@@ -419,7 +441,7 @@ export function App(): React.JSX.Element {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => setLang(opt.code)}
-                    className={`font-medium text-xs px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors duration-150 ${isActive
+                    className={`font-medium text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg cursor-pointer transition-colors duration-150 ${isActive
                       ? "bg-[#10B981] text-white shadow-xs"
                       : "text-[#64748B] hover:text-[#0F172A]"
                       }`}
@@ -435,7 +457,7 @@ export function App(): React.JSX.Element {
               onClick={() => replayTour(tab)}
               title={t.tour.aboutTooltip}
               aria-label={t.tour.aboutTooltip}
-              className="border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] hover:border-[#10B981] text-[#0F172A] px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150"
+              className="min-h-[34px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] hover:border-[#10B981] text-[#0F172A] px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150"
             >
               <HelpCircle aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
               <span className="hidden md:inline">{t.tour.aboutLabel}</span>
@@ -446,7 +468,7 @@ export function App(): React.JSX.Element {
               onClick={() => void handleLogout()}
               title={t.auth.logoutBtn}
               aria-label={t.auth.logoutBtn}
-              className="border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150"
+              className="min-h-[34px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150"
             >
               <LogOut aria-hidden="true" className="h-3.5 w-3.5 text-[#64748B]" />
               <span className="hidden sm:inline">{t.auth.logoutBtn}</span>
@@ -459,11 +481,16 @@ export function App(): React.JSX.Element {
       <main
         id="asosiy-qism"
         tabIndex={-1}
-        className={`flex-1 w-full max-w-7xl mx-auto px-6 py-6 scroll-mt-20 outline-none transition-[padding] duration-300 ${
-          tourOpen ? "pb-32" : ""
+        className={`flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 scroll-mt-32 lg:scroll-mt-20 outline-none transition-[padding] duration-300 ${
+          tourOpen ? "pb-36 sm:pb-32" : ""
         }`}
       >
-        {tab === "opportunities" && <OpportunitiesView onNotice={pushToast} />}
+        {tab === "opportunities" && (
+          <OpportunitiesView
+            onNotice={pushToast}
+            onDataMutated={() => void refreshDashboardSilently()}
+          />
+        )}
 
         {tab !== "opportunities" && viewState.kind === "loading" && (
           <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs py-24 flex items-center justify-center gap-3 text-sm font-medium text-[#64748B]">
@@ -517,36 +544,38 @@ export function App(): React.JSX.Element {
       </main>
 
       {/* Clean Footer */}
-      <footer className="w-full max-w-7xl mx-auto px-6 py-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 text-xs text-kulrang">
+      <footer className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-kulrang">
         <span>{t.footer.offlineBadge}</span>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
           <button
             type="button"
             disabled={exportingKind !== null}
             onClick={() => void handleExport("report-pdf")}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
+            className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
             {exportingKind === "report-pdf" ? (
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-[#10B981]" />
+              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-[#10B981] shrink-0" />
             ) : (
-              <FileText aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
+              <FileText aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981] shrink-0" />
             )}
-            <span>{exportingKind === "report-pdf" ? t.footer.preparing : t.footer.pdfBtn}</span>
+            <span className="truncate">
+              {exportingKind === "report-pdf" ? t.footer.preparing : t.footer.pdfBtn}
+            </span>
           </button>
 
           <button
             type="button"
             disabled={exportingKind !== null}
             onClick={() => void handleExport("pitch-deck")}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
+            className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
             {exportingKind === "pitch-deck" ? (
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-[#10B981]" />
+              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-[#10B981] shrink-0" />
             ) : (
-              <Presentation aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981]" />
+              <Presentation aria-hidden="true" className="h-3.5 w-3.5 text-[#10B981] shrink-0" />
             )}
-            <span>
+            <span className="truncate">
               {exportingKind === "pitch-deck" ? t.footer.preparing : t.footer.pptxBtn}
             </span>
           </button>
@@ -558,7 +587,7 @@ export function App(): React.JSX.Element {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed left-4 right-4 sm:left-auto sm:right-5 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 sm:max-w-sm rounded-lg border px-4 py-3 text-xs font-semibold flex items-center gap-2.5 shadow-md animate-toast-in ${toast.tone === "warning"
+          className={`fixed left-4 right-4 sm:left-auto sm:right-5 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] sm:max-w-sm rounded-lg border px-4 py-3 text-xs font-semibold flex items-center gap-2.5 shadow-md animate-toast-in ${toast.tone === "warning"
             ? "bg-diqqat-och border-diqqat-chegara text-diqqat"
             : toast.tone === "success"
               ? "bg-joyida-och border-joyida-chegara text-joyida"

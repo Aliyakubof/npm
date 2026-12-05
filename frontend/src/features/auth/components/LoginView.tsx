@@ -48,19 +48,19 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 py-10 bg-osmon">
+    <div className="min-h-screen flex items-center justify-center px-4 sm:px-6 py-6 sm:py-10 bg-osmon">
       <div className="w-full max-w-md space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <img
               src="/logo.png?v=2"
               alt={t.appName}
               width={40}
               height={40}
-              className="w-10 h-10 rounded-lg border border-[#E2E8F0] bg-white object-contain p-0.5 shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[#E2E8F0] bg-white object-contain p-0.5 shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="text-[17px] font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
+              <h1 className="text-[16px] sm:text-[17px] font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
                 {t.appName}
               </h1>
               <p className="text-xs text-[#64748B] truncate">{t.auth.subtitle}</p>
@@ -80,7 +80,7 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setLang(opt.code)}
-                  className={`font-medium text-xs px-2.5 py-1.5 rounded-lg cursor-pointer transition-colors duration-150 ${
+                  className={`font-medium text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg cursor-pointer transition-colors duration-150 ${
                     isActive
                       ? "bg-[#10B981] text-white shadow-xs"
                       : "text-[#64748B] hover:text-[#0F172A]"
@@ -102,13 +102,13 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
                 setMode("password");
                 setError("");
               }}
-              className={`min-h-[42px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+              className={`min-h-[42px] px-2 sm:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 text-center leading-tight ${
                 mode === "password"
                   ? "bg-[#10B981] text-white shadow-xs"
                   : "text-[#64748B] hover:text-[#0F172A]"
               }`}
             >
-              <Lock aria-hidden="true" className="h-3.5 w-3.5" />
+              <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
               <span>{t.auth.passwordTab}</span>
             </button>
             <button
@@ -117,18 +117,18 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
                 setMode("telegram");
                 setError("");
               }}
-              className={`min-h-[42px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+              className={`min-h-[42px] px-2 sm:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 text-center leading-tight ${
                 mode === "telegram"
                   ? "bg-[#10B981] text-white shadow-xs"
                   : "text-[#64748B] hover:text-[#0F172A]"
               }`}
             >
-              <Send aria-hidden="true" className="h-3.5 w-3.5" />
+              <Send aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
               <span>{t.auth.telegramTab}</span>
             </button>
           </div>
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="p-4 sm:p-6 space-y-4">
             {status.backendUnavailable && (
               <div
                 role="alert"
@@ -174,7 +174,7 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="admin"
-                    className="w-full min-h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 outline-none px-3.5 text-sm text-[#0F172A]"
+                    className="w-full min-h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 outline-none px-3.5 text-base sm:text-sm text-[#0F172A]"
                   />
                 </div>
 
@@ -191,7 +191,7 @@ export function LoginView({ status, onAuthenticated }: LoginViewProps): React.JS
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full min-h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 outline-none px-3.5 text-sm text-[#0F172A]"
+                    className="w-full min-h-[42px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 outline-none px-3.5 text-base sm:text-sm text-[#0F172A]"
                   />
                 </div>
               </>

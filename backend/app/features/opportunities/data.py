@@ -2,6 +2,14 @@ from __future__ import annotations
 
 from app.features.opportunities.schemas import GrantItem, LangCode, LocalizedText
 
+TELEGRAM_CHANNEL_HANDLE = "@orifjanovv700"
+TELEGRAM_CHANNEL_URL = "https://t.me/orifjanovv700"
+PQ407_GRANT_ID = "pq-407-ecommerce"
+
+DEFAULT_FACTORY_REGION = "Namangan"
+DEFAULT_FACTORY_SPECIALIZATION = "Trikotaj kiyimlar"
+DEFAULT_FACTORY_PHONE = "+998 90 123 45 67"
+
 SKILL_LABELS: dict[str, LocalizedText] = {
     "overlock": LocalizedText(
         uz="Overlok ustasi",
@@ -12,6 +20,11 @@ SKILL_LABELS: dict[str, LocalizedText] = {
         uz="Raspashivka ustasi",
         ru="Мастер распошивальной машины",
         en="Coverstitch Operator",
+    ),
+    "tikuvchi": LocalizedText(
+        uz="Tikuvchi (universal)",
+        ru="Швея-универсал",
+        en="Sewing Operator",
     ),
     "bichuvchi": LocalizedText(
         uz="Bichuvchi (mato kesish)",
@@ -32,135 +45,145 @@ SKILL_PENALTY_PCT: dict[str, float] = {
 }
 DEFAULT_SKILL_PENALTY_PCT = 5.0
 
+PRODUCT_NAME_EN_MAP: dict[str, str] = {
+    "Erkaklar polo futbolkasi (paxta)": "Men's Cotton Polo Shirt",
+    "Qalin xudi (issiq futer)": "Heavyweight Fleece Hoodie",
+    "Bolalar trikotaj kostyumi": "Kids Knitwear Two-Piece Set",
+    "Ayollar trikotaj kardigani": "Women's Knit Cardigan",
+    "Oddiy paxta futbolka": "Basic Cotton Jersey T-Shirt",
+    "Erkaklar sport shimi": "Men's Fleece Jogger Pants",
+    "Ayollar uy kiyimi (pijama)": "Women's Cotton Loungewear Set",
+    "Maktab polo ko'ylagi": "School Uniform Polo Shirt",
+}
 
-DEMO_GRANTS: list[GrantItem] = [
+OFFICIAL_GRANTS: list[GrantItem] = [
     GrantItem(
-        grant_id="grant-demo-equip",
+        grant_id=PQ407_GRANT_ID,
         title=LocalizedText(
-            uz="Tikuv uskunalarini yangilash bo'yicha imtiyozli ko'mak (Namuna)",
-            ru="Льготная поддержка на обновление швейного оборудования (Пример)",
-            en="Sewing Equipment Modernization Support (Sample)",
+            uz="PQ-407: Tekstil elektron savdo va transport subsidiyasi",
+            ru="ПП-407: Субсидия на e-commerce экспорт и транспорт",
+            en="PQ-407: Textile E-Commerce & Freight Subsidy",
         ),
         benefit=LocalizedText(
-            uz="Yangi overlok va avtomat dazmol liniyalari xarajatining bir qismini qoplash",
-            ru="Частичная компенсация закупки оверлоков и автоматических линий утюжки",
-            en="Partial co-funding for new overlock machines and automated ironing units",
+            uz="WB/Ozon eksportining 3% kompensatsiyasi, reklama va xodimlar transport xarajatining 50% gacha qismini qoplash",
+            ru="Компенсация 3% экспорта через WB/Ozon, покрытие до 50% расходов на рекламу и транспорт персонала",
+            en="3% rebate on WB/Ozon exports plus up to 50% reimbursement of marketing and staff transport costs",
         ),
         deadline=LocalizedText(
-            uz="Namunaviy muddat — haqiqiy sanani tekshiring",
-            ru="Примерный срок — уточните актуальную дату",
-            en="Sample deadline — verify official closing date",
+            uz="2028-yil 1-yanvargacha",
+            ru="До 1 января 2028 года",
+            en="Until January 1, 2028",
         ),
         requirements=LocalizedText(
-            uz="Faol eksport buyurtmalari va rasmiy bandlik (kamida 50 nafar xodim)",
-            ru="Действующие экспортные заказы и официальная занятость (от 50 сотрудников)",
-            en="Active export orders and registered workforce (50+ operators)",
+            uz="WB yoki Ozon orqali rasmiy eksport jo'natmalari va mahalliy tikuv-trikotaj ishlab chiqarish hisobi",
+            ru="Официальный экспорт на WB/Ozon и подтверждённое местное текстильное производство",
+            en="Registered WB/Ozon export shipments and verified domestic garment production",
         ),
         fit_reason=LocalizedText(
-            uz="Sizga mos: overlok quvvatini oshirish va kechikishni kamaytirishga qaratilgan",
-            ru="Подходит вам: снижает дефицит оверлочниц и ускоряет выпуск",
-            en="Good fit: addresses overlock bottlenecks and daily capacity needs",
+            uz="Sizga mos: elektron savdo va eksport bilan ishlaydigan barcha O'zbekiston tekstil fabrikalari uchun",
+            ru="Подходит вам: для текстильных фабрик Узбекистана, развивающих маркетплейсы и экспорт",
+            en="Universal fit: tailored for garment factories in Uzbekistan scaling e-commerce and exports",
         ),
         fit_badge=True,
-        source_url="https://example.org/textile-equipment-grant-sample",
-        last_verified="2026-12-05 (demo)",
-        is_demo=True,
+        source_url="https://uzts.uz",
+        last_verified="2026-12-05",
+        is_demo=False,
     ),
     GrantItem(
-        grant_id="grant-demo-export",
+        grant_id="epauzb-export-certs",
         title=LocalizedText(
-            uz="Eksport sertifikatsiyasi va logistika kompensatsiyasi (Namuna)",
-            ru="Компенсация экспортной сертификации и логистики (Пример)",
-            en="Export Certification & Freight Rebate Program (Sample)",
+            uz="Eksport subsidiyalari va xalqaro sertifikatlar kompensatsiyasi",
+            ru="Экспортные субсидии и компенсация международных сертификатов",
+            en="Export Promotion & International Certification Rebate",
         ),
         benefit=LocalizedText(
-            uz="Xalqaro sifat sertifikatlari (BSCI/OEKO-TEX) va yuk tashish xarajatlarini qoplaydi",
-            ru="Покрытие расходов на международную сертификацию и экспортную доставку",
-            en="Co-finances international compliance audits and outbound export freight",
+            uz="OEKO-TEX, ISO, BSCI sertifikatlari va xalqaro ko'rgazma xarajatlarini qoplash",
+            ru="Покрытие затрат на сертификацию OEKO-TEX, ISO, BSCI и участие в международных выставках",
+            en="Reimburses OEKO-TEX, ISO, BSCI compliance audits and trade fair participation",
         ),
         deadline=LocalizedText(
-            uz="Namunaviy muddat — har chorak qabul",
-            ru="Примерный срок — ежеквартальный приём",
-            en="Sample schedule — quarterly intake",
+            uz="Doimiy",
+            ru="Постоянно",
+            en="Ongoing",
         ),
         requirements=LocalizedText(
-            uz="Trikotaj mahsulotlarini MDH yoki Yevropaga FOB shartida yetkazib berish",
-            ru="Экспорт трикотажа в СНГ или ЕС на условиях FOB",
-            en="FOB knitwear export shipments to CIS or European buyers",
+            uz="Faol eksport shartnomalari, sifat auditi rejalari va tashqi bozorlarga chiqish hujjatlari",
+            ru="Действующие экспортные контракты, план прохождения аудита качества и выход на внешние рынки",
+            en="Active export contracts and compliance audit readiness for foreign buyers",
         ),
         fit_reason=LocalizedText(
-            uz="Sizga mos: faol FOB eksport buyurtmalari mavjud",
-            ru="Подходит вам: фабрика уже работает по экспортным FOB-контрактам",
-            en="Good fit: active FOB export order book in place",
+            uz="Sizga mos: tashqi bozorlarga chiqayotgan va xalqaro sifat sertifikatini rejalashtirgan korxonalar uchun",
+            ru="Подходит вам: для швейных предприятий, выходящих на экспорт и международный аудит качества",
+            en="Universal fit: supports apparel manufacturers pursuing export compliance and trade shows",
         ),
         fit_badge=True,
-        source_url="https://example.org/export-logistics-grant-sample",
-        last_verified="2026-12-05 (demo)",
-        is_demo=True,
+        source_url="https://subsidiya.epauzb.uz",
+        last_verified="2026-12-05",
+        is_demo=False,
     ),
     GrantItem(
-        grant_id="grant-demo-training",
+        grant_id="ebrd-esg-modernization",
         title=LocalizedText(
-            uz="Yosh tikuvchilarni kasbga o'qitish subsidiyasi (Namuna)",
-            ru="Субсидия на обучение и стажировку новых швей (Пример)",
-            en="Operator Upskilling & Apprenticeship Subsidy (Sample)",
+            uz="EBRD: Ishlab chiqarishni modernizatsiya va ESG/EDGE granti",
+            ru="ЕБРР: Грант на модернизацию производства и ESG/EDGE",
+            en="EBRD: Manufacturing Modernization & ESG/EDGE Grant",
         ),
         benefit=LocalizedText(
-            uz="Yetishmayotgan overlok va raspashivka ustalarini 1 oyda tayyorlash xarajati",
-            ru="Финансирование 1-месячной подготовки мастеров оверлока и распошивалки",
-            en="Covers 1-month vocational training stipends for shortage sewing roles",
+            uz="$30 000 – $70 000 gacha (xarajatning 75% gacha) texnik va modernizatsiya granti",
+            ru="Грант до $30 000 – $70 000 (покрытие до 75% стоимости модернизации и ESG-консалтинга)",
+            en="Up to $30,000 – $70,000 (up to 75% co-funding) for production upgrades & ESG/EDGE",
         ),
         deadline=LocalizedText(
-            uz="Namunaviy muddat — doimiy ariza asosida",
-            ru="Примерный срок — открытый приём заявок",
-            en="Sample schedule — rolling applications",
+            uz="Doimiy qabul",
+            ru="Открытый приём заявок",
+            en="Rolling Intake",
         ),
         requirements=LocalizedText(
-            uz="Ish o'rni kafolati va ustoz-shogird biriktirish",
-            ru="Гарантия трудоустройства и закрепление наставников",
-            en="Guaranteed post-training placement and shop-floor mentorship",
+            uz="250–500 xodim (yoki o'suvchi eksportchi), kamida 2+ yil faoliyat va moliyaviy shaffoflik",
+            ru="250–500 сотрудников (или растущий экспортёр), опыт работы от 2+ лет, прозрачный учёт",
+            en="250–500 employees (or growth-stage exporter), 2+ years operating history",
         ),
         fit_reason=LocalizedText(
-            uz="Sizga mos: hozir aynan tikuv mutaxassislari yetishmovchiligi bor",
-            ru="Подходит вам: прямо сейчас есть подтверждённый дефицит кадров",
-            en="Good fit: closes active shortage of overlock & coverstitch staff",
+            uz="Sizga mos: ishlab chiqarish liniyalarini modernizatsiya qiluvchi va ESG standarti joriy etuvchi fabrikalar uchun",
+            ru="Подходит вам: для текстильных производств на этапе модернизации линий и стандартов ESG",
+            en="Universal fit: suited for expanding garment factories upgrading equipment and ESG practices",
         ),
         fit_badge=True,
-        source_url="https://example.org/workforce-subsidy-sample",
-        last_verified="2026-12-05 (demo)",
-        is_demo=True,
+        source_url="https://www.ebrd.com",
+        last_verified="2026-12-05",
+        is_demo=False,
     ),
     GrantItem(
-        grant_id="grant-demo-energy",
+        grant_id="mygov-business-subsidies",
         title=LocalizedText(
-            uz="Energiya tejamkor sex va bug'-dazmol tizimi granti (Namuna)",
-            ru="Грант на энергоэффективное освещение и паровые котлы (Пример)",
-            en="Green Factory Energy & Steam Efficiency Grant (Sample)",
+            uz="My.gov.uz: Tadbirkorlar uchun davlat subsidiyalari portali",
+            ru="My.gov.uz: Единый портал государственных субсидий для бизнеса",
+            en="My.gov.uz: State Business Subsidies Portal",
         ),
         benefit=LocalizedText(
-            uz="Elektr va bug' sarfini kamaytirish uchun imtiyozli moliyalashtirish",
-            ru="Льготное финансирование снижения затрат на электроэнергию и пар",
-            en="Concessional co-financing to cut factory power and steam costs",
+            uz="Yagona oynadan barcha davlat subsidiyalari va bandlik rag'batlariga onlayn ariza topshirish",
+            ru="Подача онлайн-заявок на государственные субсидии и поддержку занятости в одном окне",
+            en="Single-window online submission for national subsidies and workforce incentives",
         ),
         deadline=LocalizedText(
-            uz="Namunaviy muddat — yillik dastur",
-            ru="Примерный срок — годовая программа",
-            en="Sample schedule — annual cycle",
+            uz="Doimiy onlayn",
+            ru="Онлайн круглогодично",
+            en="Ongoing Online",
         ),
         requirements=LocalizedText(
-            uz="Ishlab chiqarish binosi va oxirgi 6 oylik energiya sarfi hisobi",
-            ru="Наличие цеха и учёт энергопотребления за последние 6 месяцев",
-            en="Active production facility with 6-month utility records",
+            uz="Faol yuridik shaxs (MChJ/XK), ERI (elektron raqamli imzo) va rasmiy shtat ma'lumotlari",
+            ru="Действующее юрлицо, ЭЦП (электронная цифровая подпись) и официальные данные по штату",
+            en="Registered legal entity in Uzbekistan with valid e-signature and payroll records",
         ),
         fit_reason=LocalizedText(
-            uz="Sizga mos: ko'p smenali tikuv fabrikasi xarajatlarini tushiradi",
-            ru="Подходит вам: снижает себестоимость при высокой загрузке линий",
-            en="Good fit: lowers unit operating cost across active sewing lines",
+            uz="Sizga mos: O'zbekistonning barcha viloyatlaridagi tekstil korxonalari uchun bandlik va subsidiya oynasi",
+            ru="Подходит вам: единое окно господдержки занятости для швейных предприятий всех регионов Узбекистана",
+            en="Universal fit: nationwide single-window portal for hiring and enterprise subsidies across Uzbekistan",
         ),
         fit_badge=True,
-        source_url="https://example.org/green-energy-grant-sample",
-        last_verified="2026-12-05 (demo)",
-        is_demo=True,
+        source_url="https://my.gov.uz",
+        last_verified="2026-12-05",
+        is_demo=False,
     ),
 ]
 
@@ -170,68 +193,117 @@ def build_fallback_job_post(
     skill_label: str,
     missing_count: int,
     factory_name: str,
+    region: str,
+    contact_phone: str,
+    telegram_channel: str,
     lang: LangCode,
 ) -> str:
     if lang == "ru":
         return (
-            f"Требуется {skill_label} ({missing_count} чел.) — {factory_name}, г. Наманган.\n"
+            f"Требуется {skill_label} ({missing_count} чел.) — {factory_name}, {region}.\n"
             "• Стабильные экспортные и внутренние заказы круглый год.\n"
             "• Своевременная сдельная оплата, удобная смена и горячее питание.\n"
-            "Обращаться в отдел кадров фабрики."
+            f"Тел.: {contact_phone} · Канал: {telegram_channel}"
         )
     if lang == "en":
         return (
-            f"Hiring: {skill_label} ({missing_count} open position(s)) — {factory_name}, Namangan.\n"
-            "• Steady year-round knitwear orders across active sewing lines.\n"
-            "• Competitive piece-rate pay, organized shift schedule, and hot meals.\n"
-            "Contact the factory HR office to apply."
+            f"Hiring: {skill_label} ({missing_count} open position(s)) — {factory_name}, {region}.\n"
+            "• Steady year-round garment orders across active sewing lines.\n"
+            "• Competitive piece-rate pay, organized shift schedule, and meals.\n"
+            f"Phone: {contact_phone} · Channel: {telegram_channel}"
         )
     return (
-        f"Ishga taklif qilamiz: {skill_label} ({missing_count} nafar) — {factory_name}, Namangan.\n"
-        "• Yil davomida uzluksiz trikotaj buyurtmalari va qulay sharoit.\n"
+        f"Ishga taklif qilamiz: {skill_label} ({missing_count} nafar) — {factory_name}, {region}.\n"
+        "• Yil davomida uzluksiz buyurtmalar va qulay ish sharoiti.\n"
         "• O'z vaqtida ishbay maosh, tartibli smena va issiq ovqat.\n"
-        "Murojaat uchun fabrika bo'limiga bog'laning."
+        f"Aloqa: {contact_phone} · Kanal: {telegram_channel}"
     )
 
 
 def build_fallback_grant_draft(
     *,
     grant_title: str,
+    grant_id: str,
     factory_name: str,
+    region: str,
+    specialization: str,
     daily_capacity_units: int,
     active_orders_count: int,
     present_workers: int,
     required_workers: int,
     missing_workers: int,
+    on_time_pct: float,
+    fob_count: int,
     lang: LangCode,
 ) -> str:
+    if grant_id == PQ407_GRANT_ID:
+        if lang == "ru":
+            return (
+                f"Заявка по программе: {grant_title}\n\n"
+                f"Предприятие: {factory_name} ({region}, Узбекистан).\n"
+                f"Специализация: {specialization}.\n"
+                f"Производственная база: {daily_capacity_units} изд./день, активных заказов: {active_orders_count} "
+                f"(из них {fob_count} экспортных FOB-контрактов).\n"
+                f"Кадровый состав: {present_workers} из {required_workers} специалистов (дефицит {missing_workers} чел.), "
+                f"выполнение в срок: {on_time_pct:.1f}%.\n\n"
+                "Запрашиваемая мера: компенсация 3% экспортного оборота WB/Ozon и до 50% расходов на рекламу "
+                "и транспорт сотрудников по ПП-407 для масштабирования отгрузок."
+            )
+        if lang == "en":
+            return (
+                f"Application Rationale: {grant_title}\n\n"
+                f"Applicant: {factory_name} ({region}, Uzbekistan).\n"
+                f"Specialization: {specialization}.\n"
+                f"Verified Metrics: {daily_capacity_units} pcs/day across {active_orders_count} active orders "
+                f"({fob_count} FOB export lines).\n"
+                f"Workforce & Delivery: {present_workers}/{required_workers} active specialists "
+                f"({missing_workers} open roles), {on_time_pct:.1f}% on-schedule ratio.\n\n"
+                "Request under PQ-407: 3% e-commerce export rebate and up to 50% co-funding for digital promotion "
+                "and workforce commuter transport to scale shipments before Jan 1, 2028."
+            )
+        return (
+            f"Ariza asosi: {grant_title}\n\n"
+            f"Korxona: {factory_name} ({region}, O'zbekiston).\n"
+            f"Yo'nalish: {specialization}.\n"
+            f"Bazadagi haqiqiy ko'rsatkichlar: kuniga {daily_capacity_units} dona tikuv quvvati, "
+            f"{active_orders_count} ta faol buyurtma ({fob_count} tasi FOB eksport yo'nalishi).\n"
+            f"Xodimlar va muddat: {required_workers} nafar shtatdan {present_workers} nafari faol "
+            f"({missing_workers} nafar mutaxassisga ehtiyoj bor), o'z vaqtida bajarish: {on_time_pct:.1f}%.\n\n"
+            "PQ-407 bo'yicha so'rov: WB/Ozon eksportining 3% kompensatsiyasi hamda reklama va "
+            "ishchilar transport xarajatlarining 50% gacha qismini qoplash orqali eksport hajmini oshirish."
+        )
+
     if lang == "ru":
         return (
             f"Заявка на программу: {grant_title}\n\n"
-            f"Предприятие: {factory_name} (г. Наманган).\n"
-            f"Текущая мощность: {daily_capacity_units} изд./день, активных заказов в работе: {active_orders_count}.\n"
-            f"Штат производства: занято {present_workers} из {required_workers} необходимых специалистов "
-            f"(дефицит {missing_workers} чел.).\n\n"
-            "Цель поддержки: устранить узкие места на швейных потоках, закрыть нехватку профильных мастеров "
-            "и обеспечить выполнение экспортных контрактов строго в срок."
+            f"Предприятие: {factory_name} ({region}, Узбекистан).\n"
+            f"Специализация: {specialization}.\n"
+            f"Текущая мощность: {daily_capacity_units} изд./день, активных заказов: {active_orders_count} "
+            f"(выполнение в срок: {on_time_pct:.1f}%).\n"
+            f"Штат: занято {present_workers} из {required_workers} специалистов (дефицит {missing_workers} чел.).\n\n"
+            "Цель поддержки: укрепить экспортную готовность, закрыть дефицит узких профилей "
+            "и увеличить объём своевременных зарубежных отгрузок."
         )
     if lang == "en":
         return (
             f"Grant Rationale Draft: {grant_title}\n\n"
-            f"Applicant: {factory_name} (Namangan, Uzbekistan).\n"
-            f"Verified Capacity: {daily_capacity_units} pcs/day across {active_orders_count} active order lines.\n"
-            f"Workforce: {present_workers} of {required_workers} core specialists active "
-            f"({missing_workers} shortage roles identified).\n\n"
-            "Objective: Eliminate line bottlenecks, close critical operator deficits, "
-            "and guarantee on-time delivery for export knitwear buyers."
+            f"Applicant: {factory_name} ({region}, Uzbekistan).\n"
+            f"Specialization: {specialization}.\n"
+            f"Verified Capacity: {daily_capacity_units} pcs/day across {active_orders_count} active orders "
+            f"({on_time_pct:.1f}% on-schedule).\n"
+            f"Workforce: {present_workers} of {required_workers} specialists active "
+            f"({missing_workers} open roles).\n\n"
+            "Objective: Strengthen export readiness, eliminate sewing line bottlenecks, "
+            "and guarantee on-time delivery for international buyers."
         )
     return (
         f"Ariza asosi: {grant_title}\n\n"
-        f"Korxona: {factory_name} (Namangan).\n"
-        f"Hozirgi ishlab chiqarish quvvati: kuniga {daily_capacity_units} dona kiyim, "
-        f"faol buyurtmalar soni: {active_orders_count} ta.\n"
+        f"Korxona: {factory_name} ({region}, O'zbekiston).\n"
+        f"Yo'nalish: {specialization}.\n"
+        f"Hozirgi quvvat: kuniga {daily_capacity_units} dona kiyim, faol buyurtmalar: {active_orders_count} ta "
+        f"(o'z vaqtida bajarish: {on_time_pct:.1f}%).\n"
         f"Xodimlar holati: {required_workers} nafar shtatdan {present_workers} nafari faol "
-        f"({missing_workers} nafar mutaxassisga qo'shimcha ehtiyoj mavjud).\n\n"
-        "Maqsad: tikuv patoklaridagi to'xtalishlarni bartaraf etish, eksport buyurtmalarini "
-        "o'z vaqtida yetkazib berish va barqaror ish o'rinlarini ko'paytirish."
+        f"({missing_workers} nafar mutaxassisga ehtiyoj mavjud).\n\n"
+        "Maqsad: tikuv patoklaridagi to'xtalishlarni bartaraf etish, eksport tayyorgarligini kuchaytirish "
+        "va xorijiy buyurtmachilar oldida muddatlarni kafolatlash."
     )

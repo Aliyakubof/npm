@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Award, ExternalLink, FileEdit, Loader2, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  Award,
+  ExternalLink,
+  FileEdit,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { useLanguage } from "../../../context/LanguageContext";
 import { useTour } from "../../../context/TourContext";
 import type { ToastNotice } from "../../textile/types";
@@ -55,23 +63,25 @@ export function GrantsCard({ onNotice }: GrantsCardProps): React.JSX.Element {
   return (
     <section
       data-tour="opp-grants"
-      className={`bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
+      className={`bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
         "opp-grants"
       )}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
-        <div className="flex items-start gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-3.5 border-b border-[#E2E8F0]">
+        <div className="flex items-start gap-3 min-w-0">
           <span
             aria-hidden="true"
             className="h-9 w-9 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center shrink-0"
           >
             <Award className="h-4 w-4" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-[16px] font-bold text-[#0F172A]">
               {t.opportunities.grants.title}
             </h2>
-            <p className="text-xs text-[#64748B] mt-0.5">{t.opportunities.grants.subtitle}</p>
+            <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
+              {t.opportunities.grants.subtitle}
+            </p>
           </div>
         </div>
       </div>
@@ -118,14 +128,19 @@ export function GrantsCard({ onNotice }: GrantsCardProps): React.JSX.Element {
               >
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    {grant.fitBadge && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] font-semibold text-[#065F46]">
-                        {t.opportunities.grants.fitBadge}
+                    {!grant.isDemo ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] font-semibold text-[#065F46]">
+                        <ShieldCheck aria-hidden="true" className="h-3 w-3 text-[#10B981]" />
+                        <span>{t.opportunities.grants.officialBadge}</span>
                       </span>
-                    )}
-                    {grant.isDemo && (
+                    ) : (
                       <span className="px-2 py-0.5 rounded-md bg-[#FFFBEB] border border-[#FDE68A] text-[11px] font-semibold text-[#B45309]">
                         {t.opportunities.grants.demoBadge}
+                      </span>
+                    )}
+                    {grant.fitBadge && (
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-[#A7F3D0] text-[11px] font-semibold text-[#059669]">
+                        {t.opportunities.grants.fitBadge}
                       </span>
                     )}
                   </div>
@@ -153,6 +168,7 @@ export function GrantsCard({ onNotice }: GrantsCardProps): React.JSX.Element {
                       </span>
                       {grant.requirements[lang]}
                     </p>
+                    <p className="text-[#065F46] font-medium">{grant.fitReason[lang]}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#64748B]">
@@ -163,9 +179,9 @@ export function GrantsCard({ onNotice }: GrantsCardProps): React.JSX.Element {
                       href={grant.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-[#059669] hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-[#059669] hover:underline"
                     >
-                      <span>{t.opportunities.grants.sourceLink}</span>
+                      <span>{t.opportunities.grants.sourceOpen}</span>
                       <ExternalLink aria-hidden="true" className="h-3 w-3" />
                     </a>
                   </div>
@@ -201,7 +217,7 @@ export function GrantsCard({ onNotice }: GrantsCardProps): React.JSX.Element {
                           onCopied={() => onNotice?.("success", t.opportunities.copiedToast)}
                         />
                       </div>
-                      <pre className="whitespace-pre-wrap font-sans text-xs text-[#0F172A] leading-relaxed bg-white rounded-lg border border-[#A7F3D0] p-2.5">
+                      <pre className="whitespace-pre-wrap break-words overflow-x-auto font-sans text-xs text-[#0F172A] leading-relaxed bg-white rounded-lg border border-[#A7F3D0] p-2.5">
                         {draft.draftText}
                       </pre>
                     </div>

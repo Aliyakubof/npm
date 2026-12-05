@@ -13,6 +13,9 @@ DEFAULT_DATA_DIR = BACKEND_DIR / "data"
 load_dotenv(REPO_ROOT / ".env", override=False)
 load_dotenv(BACKEND_DIR / ".env", override=False)
 
+TELEGRAM_JOB_CHANNEL: str = "@orifjanovv700"
+DEFAULT_PUBLIC_APP_URL: str = "http://localhost:5173"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -31,6 +34,17 @@ class Settings:
     admin_username: str = "admin"
     admin_password: str = "admin123"
     admin_display_name: str = "Rahbar"
+    telegram_bot_token: str = ""
+    telegram_job_channel: str = TELEGRAM_JOB_CHANNEL
+    public_app_url: str = DEFAULT_PUBLIC_APP_URL
+
+    @property
+    def TELEGRAM_JOB_CHANNEL(self) -> str:
+        return self.telegram_job_channel
+
+    @property
+    def PUBLIC_APP_URL(self) -> str:
+        return self.public_app_url
 
 
 def get_settings() -> Settings:
@@ -55,19 +69,41 @@ def get_settings() -> Settings:
     admin_username = os.getenv("ADMIN_USERNAME", "").strip()
     admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
     admin_display_name = os.getenv("ADMIN_DISPLAY_NAME", "Rahbar").strip() or "Rahbar"
+    telegram_bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    telegram_job_channel = (
+        os.getenv("TELEGRAM_JOB_CHANNEL", TELEGRAM_JOB_CHANNEL).strip() or TELEGRAM_JOB_CHANNEL
+    )
+    public_app_url = (
+        os.getenv("PUBLIC_APP_URL", DEFAULT_PUBLIC_APP_URL).strip().rstrip("/")
+        or DEFAULT_PUBLIC_APP_URL
+    )
 
     if "PYTEST_CURRENT_TEST" not in os.environ:
         dotenv_map: dict[str, str] = {}
         for env_file in (REPO_ROOT / ".env", BACKEND_DIR / ".env"):
             if env_file.is_file():
                 for key, val in dotenv_values(env_file).items():
-                    if val is not None:
+                    if val is not None and (val.strip() != "" or key not in dotenv_map):
                         dotenv_map[key] = val
         admin_username = dotenv_map.get("ADMIN_USERNAME", admin_username).strip()
         admin_password = dotenv_map.get("ADMIN_PASSWORD", admin_password).strip()
         admin_display_name = (
             dotenv_map.get("ADMIN_DISPLAY_NAME", admin_display_name).strip() or "Rahbar"
         )
+        telegram_bot_token = dotenv_map.get("TELEGRAM_BOT_TOKEN", telegram_bot_token).strip()
+        telegram_job_channel = (
+            dotenv_map.get("TELEGRAM_JOB_CHANNEL", telegram_job_channel).strip()
+            or TELEGRAM_JOB_CHANNEL
+        )
+        public_app_url = (
+            dotenv_map.get("PUBLIC_APP_URL", public_app_url).strip().rstrip("/")
+            or DEFAULT_PUBLIC_APP_URL
+        )
+        # Keep os.environ aligned when backend/.env fills a previously empty root .env variable
+        if telegram_bot_token and not os.getenv("TELEGRAM_BOT_TOKEN", "").strip():
+            os.environ["TELEGRAM_BOT_TOKEN"] = telegram_bot_token
+        if telegram_job_channel and not os.getenv("TELEGRAM_JOB_CHANNEL", "").strip():
+            os.environ["TELEGRAM_JOB_CHANNEL"] = telegram_job_channel
 
     admin_username = admin_username or default_admin_user
     admin_password = admin_password or default_admin_pass
@@ -84,4 +120,7 @@ def get_settings() -> Settings:
         admin_username=admin_username,
         admin_password=admin_password,
         admin_display_name=admin_display_name,
+        telegram_bot_token=telegram_bot_token,
+        telegram_job_channel=telegram_job_channel,
+        public_app_url=public_app_url,
     )

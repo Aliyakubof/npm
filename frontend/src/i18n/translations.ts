@@ -182,6 +182,39 @@ export interface AppTranslations {
     copyBtn: string;
     copiedBtn: string;
     copiedToast: string;
+    profile: {
+      title: string;
+      editBtn: string;
+      closeBtn: string;
+      saveBtn: string;
+      savingBtn: string;
+      savedToast: string;
+      saveError: string;
+      loadError: string;
+      universalHint: string;
+      factoryNameLabel: string;
+      factoryNamePlaceholder: string;
+      regionLabel: string;
+      regionPlaceholder: string;
+      specializationLabel: string;
+      specializationPlaceholder: string;
+      contactPhoneLabel: string;
+      telegramChannelLabel: string;
+    };
+    agent: {
+      badge: string;
+      runBtn: string;
+      runningBtn: string;
+      rerunBtn: string;
+      runSuccess: string;
+      runError: string;
+      openChannel: string;
+      openChannelHandle: (channel: string) => string;
+      viewPostLink: string;
+      postedConfirmed: (channel: string) => string;
+      pq407PreviewTitle: string;
+      passportReadyBadge: string;
+    };
     skills: {
       title: string;
       subtitle: string;
@@ -189,6 +222,7 @@ export interface AppTranslations {
       uzsPerDay: string;
       loadError: string;
       postError: string;
+      hireError: string;
       allFull: string;
       missingBadge: (count: number) => string;
       impactSummary: (
@@ -199,13 +233,66 @@ export interface AppTranslations {
         lossUzs: string
       ) => string;
       prepareBtn: string;
+      telegramPostBtn: string;
+      telegramPostChannelBtn: (channel: string) => string;
       preparingBtn: string;
       draftTitle: string;
+      postedLiveBadge: string;
+      postedDemoBadge: string;
+      postedConfirmed: (channel: string) => string;
+      viewPostLink: string;
+      openChannel: string;
+      openChannelHandle: (channel: string) => string;
+      candidatesTitle: string;
+      candidatesSub: string;
+      emptyCandidates: string;
+      openApplyFormLink: string;
+      refreshCandidates: string;
+      experienceYears: (years: number) => string;
+      statuses: {
+        NEW: string;
+        INTERVIEW: string;
+        HIRED: string;
+        REJECTED: string;
+      };
+      toInterviewBtn: string;
+      hirePlusOneBtn: string;
+      rejectBtn: string;
+      updatingStatusBtn: string;
+      statusUpdateError: string;
+    };
+    publicApply: {
+      title: string;
+      subtitle: string;
+      fullNameLabel: string;
+      fullNamePlaceholder: string;
+      phoneLabel: string;
+      phonePlaceholder: string;
+      skillLabel: string;
+      experienceLabel: string;
+      noteLabel: string;
+      notePlaceholder: string;
+      submitBtn: string;
+      submittingBtn: string;
+      submitError: string;
+      successTitle: string;
+      successDesc: string;
+      submitAnotherBtn: string;
+      skillOptions: {
+        overlock: string;
+        raspashivka: string;
+        tikuvchi: string;
+        dazmolchi: string;
+        bichuvchi: string;
+      };
     };
     export: {
       title: string;
       subtitle: string;
+      showcaseBtn: string;
       passportBtn: string;
+      whatsappBtn: string;
+      emailBtn: string;
       downloadingBtn: string;
       pdfSuccess: string;
       pdfError: string;
@@ -216,6 +303,7 @@ export interface AppTranslations {
       onTimeLabel: string;
       buyerLetterTitle: string;
       buyerLetterSub: string;
+      modalClose: string;
     };
     grants: {
       title: string;
@@ -224,12 +312,14 @@ export interface AppTranslations {
       draftError: string;
       empty: string;
       fitBadge: string;
+      officialBadge: string;
       demoBadge: string;
       benefitLabel: string;
       deadlineLabel: string;
       reqLabel: string;
       verifiedLabel: string;
       sourceLink: string;
+      sourceOpen: string;
       draftBtn: string;
       draftingBtn: string;
       draftTitle: string;
@@ -250,6 +340,7 @@ export interface AppTranslations {
       "floor-telegram": { title: string; desc: string };
       "floor-composer": { title: string; desc: string };
       "floor-feed": { title: string; desc: string };
+      "opp-agent": { title: string; desc: string };
       "opp-skills": { title: string; desc: string };
       "opp-export": { title: string; desc: string };
       "opp-grants": { title: string; desc: string };
@@ -455,25 +546,113 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
       copyBtn: "Nusxalash",
       copiedBtn: "Nusxalandi",
       copiedToast: "Matn buferga nusxalandi",
+      profile: {
+        title: "Fabrika profili",
+        editBtn: "Fabrika profili",
+        closeBtn: "Yopish",
+        saveBtn: "Saqlash",
+        savingBtn: "Saqlanmoqda…",
+        savedToast: "Fabrika profili yangilandi",
+        saveError: "Fabrika profilini saqlab bo'lmadi",
+        loadError: "Fabrika profilini yuklab bo'lmadi",
+        universalHint:
+          "Istalgan O'zbekiston tekstil fabrikasiga moslang — sarlavha, Telegram e'lonlari, B2B Vitrina, PDF va grant arizalari darhol yangilanadi.",
+        factoryNameLabel: "Fabrika nomi",
+        factoryNamePlaceholder: "Masalan: Andijon Baraka Tekstil",
+        regionLabel: "Viloyat / Shahar",
+        regionPlaceholder: "Masalan: Toshkent",
+        specializationLabel: "Yo'nalish / Mahsulot",
+        specializationPlaceholder: "Masalan: Trikotaj kiyimlar",
+        contactPhoneLabel: "Aloqa telefoni",
+        telegramChannelLabel: "Telegram vakansiya kanali (@kanal)",
+      },
+      agent: {
+        badge: "AI Agent (Avtopilot)",
+        runBtn: "Agentni ishga tushirish",
+        runningBtn: "Bajarilmoqda…",
+        rerunBtn: "Qayta ishga tushirish",
+        runSuccess: "Avtopilot barcha amallarni bajardi",
+        runError: "Agentni ishga tushirib bo'lmadi",
+        openChannel: "Telegram kanalni ochish",
+        openChannelHandle: (channel) => `${channel} kanalini ochish`,
+        viewPostLink: "Postni Telegramda ko'rish",
+        postedConfirmed: (channel) => `${channel} kanaliga joylandi ✓`,
+        pq407PreviewTitle: "Tayyor PQ-407 ariza qoralamasi",
+        passportReadyBadge: "PDF pasport tayyor",
+      },
       skills: {
         title: "Mutaxassis kerak",
-        subtitle: "Yetishmayotgan kadrlar tufayli yo'qotilayotgan kunlik quvvat va tayyor vakansiya",
+        subtitle: "Yopiq sikl: yo'qotish hisobi, Telegram kanal e'loni va real nomzodlar bazasi",
         unitsPerDay: "dona/kun",
         uzsPerDay: "so'm/kun",
         loadError: "Kadrlar holatini yuklab bo'lmadi",
-        postError: "E'lon matnini tayyorlab bo'lmadi",
+        postError: "E'lonni yuborib bo'lmadi",
+        hireError: "Nomzodni ishga qabul qilib bo'lmadi",
         allFull: "Hozircha barcha kasblar to'liq",
         missingBadge: (count) => `${count} nafar yetishmayapti`,
         impactSummary: (present, required, lossPct, lostUnits, lossUzs) =>
           `Shtat: ${present}/${required} · Quvvat pasayishi: -${lossPct}% · Yo'qotish: ${lostUnits} dona/kun (~${lossUzs} so'm)`,
-        prepareBtn: "E'lon tayyorla",
-        preparingBtn: "Tayyorlanmoqda…",
-        draftTitle: "Tayyor vakansiya matni",
+        prepareBtn: "Telegramga joylash",
+        telegramPostBtn: "Telegramga joylash",
+        telegramPostChannelBtn: (channel) => `Telegramga joylash (${channel})`,
+        preparingBtn: "Yuborilmoqda…",
+        draftTitle: "Kanalga chiqarilgan vakansiya",
+        postedLiveBadge: "Telegram kanalga jonli yuborildi",
+        postedDemoBadge: "E'lon tayyorlandi va namuna sifatida joylandi",
+        postedConfirmed: (channel) => `${channel} kanaliga joylandi ✓`,
+        viewPostLink: "Postni Telegramda ko'rish",
+        openChannel: "Kanalga o'tish",
+        openChannelHandle: (channel) => `Kanalga o'tish (${channel})`,
+        candidatesTitle: "Nomzodlar ro'yxati",
+        candidatesSub: "Ariza formasidan tushgan real nomzodlar (yangi -> suhbat -> ishga qabul)",
+        emptyCandidates: "Hozircha yangi arizalar yo'q",
+        openApplyFormLink: "Ariza formasini ko'rish",
+        refreshCandidates: "Yangilash",
+        experienceYears: (years) => `${years} yil tajriba`,
+        statuses: {
+          NEW: "Yangi",
+          INTERVIEW: "Suhbatda",
+          HIRED: "Qabul qilindi",
+          REJECTED: "Rad etildi",
+        },
+        toInterviewBtn: "Qo'ng'iroq / Suhbatga",
+        hirePlusOneBtn: "Ishga qabul qilish (+1)",
+        rejectBtn: "Rad etish",
+        updatingStatusBtn: "Saqlanmoqda…",
+        statusUpdateError: "Nomzod holatini yangilab bo'lmadi",
+      },
+      publicApply: {
+        title: "Ishga ariza topshirish",
+        subtitle: "Qisqa anketani to'ldiring — fabrika rahbari siz bilan tez orada bog'lanadi.",
+        fullNameLabel: "Ism va familiya",
+        fullNamePlaceholder: "Masalan: Dilnoza Karimova",
+        phoneLabel: "Telefon raqami",
+        phonePlaceholder: "+998 90 123 45 67",
+        skillLabel: "Kasbi / Mutaxassislik",
+        experienceLabel: "Tajriba (yil)",
+        noteLabel: "Qo'shimcha izoh (ixtiyoriy)",
+        notePlaceholder: "Qaysi tikuv mashinasida ishlaysiz, qulay smena…",
+        submitBtn: "Ariza yuborish",
+        submittingBtn: "Yuborilmoqda…",
+        submitError: "Arizani yuborib bo'lmadi, qayta urinib ko'ring",
+        successTitle: "Arizangiz qabul qilindi! Tez orada sizga bog'lanamiz.",
+        successDesc: "Ma'lumotlaringiz to'g'ridan-to'g'ri fabrika rahbarining paneliga yuborildi.",
+        submitAnotherBtn: "Yana ariza topshirish",
+        skillOptions: {
+          overlock: "Overlok ustasi",
+          raspashivka: "Raspashivka ustasi",
+          tikuvchi: "Tikuvchi (universal)",
+          dazmolchi: "Dazmol va qadoqlash",
+          bichuvchi: "Bichuvchi (kesish)",
+        },
       },
       export: {
         title: "Chet elga tanitish",
-        subtitle: "Xaridorlarga yuborish uchun bazadagi haqiqiy raqamlarga asoslangan pasport va xat",
+        subtitle: "Jonli B2B Vitrina, 1 sahifali inglizcha PDF pasport va WhatsApp/Email yuborish",
+        showcaseBtn: "B2B Vitrinani ko'rish",
         passportBtn: "Fabrika pasporti (PDF)",
+        whatsappBtn: "WhatsApp’da yuborish",
+        emailBtn: "Email yuborish",
         downloadingBtn: "PDF tayyorlanmoqda…",
         pdfSuccess: "Fabrika pasporti PDF yuklab olindi",
         pdfError: "Fabrika pasportini yaratib bo'lmadi",
@@ -484,20 +663,23 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
         onTimeLabel: "O'z vaqtida (Yashil)",
         buyerLetterTitle: "Xaridorga xat (Ingliz tilida)",
         buyerLetterSub: "Bazadagi real raqamlar asosida tuzilgan tayyor murojaat matni",
+        modalClose: "Yopish",
       },
       grants: {
-        title: "Grantlar",
-        subtitle: "Fabrika profiliga mos davlat va xalqaro ko'mak dasturlari namunalari",
+        title: "Grantlar va Subsidiyalar",
+        subtitle: "Tekshirilgan 4 ta rasmiy davlat va xalqaro qo'llab-quvvatlash dasturlari",
         loadError: "Grantlar ro'yxatini yuklab bo'lmadi",
         draftError: "Ariza asosini tayyorlab bo'lmadi",
         empty: "Hozircha mos dasturlar topilmadi.",
         fitBadge: "Sizga mos",
+        officialBadge: "Rasmiy manba",
         demoBadge: "Namunaviy ma'lumot, tekshirilmagan",
         benefitLabel: "Nima beradi",
         deadlineLabel: "Muddati",
         reqLabel: "Talablar",
         verifiedLabel: "Tekshirildi",
         sourceLink: "Manba",
+        sourceOpen: "Manbani ochish",
         draftBtn: "Ariza asosini yoz",
         draftingBtn: "Yozilmoqda…",
         draftTitle: "Ariza uchun asos matni",
@@ -542,17 +724,21 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
           title: "Oxirgi xabarlar tarixi",
           desc: "Kelib tushgan barcha xabarlar, hisoblangan ishbay haq va kerakli buyurtmaga bir klikda qaytish tugmasi shu yerda saqlanadi.",
         },
+        "opp-agent": {
+          title: "AI Agent (Avtopilot)",
+          desc: "Agent bazani tekshirib, bir klikda @orifjanovv700 kanaliga vakansiya yuboradi, eksport pasportini yangilaydi va PQ-407 ariza qoralamasini tayyorlaydi.",
+        },
         "opp-skills": {
-          title: "Yetishmayotgan mutaxassislar",
-          desc: "Bazadagi kadrlar yetishmovchiligi kuniga nechta kiyim va qancha so'm zarar keltirayotganini ko'rsatadi. \"E'lon tayyorla\" tugmasi bilan tayyor vakansiya olasiz.",
+          title: "Mutaxassis topish va ishga olish",
+          desc: "Yetishmayotgan kasbni @orifjanovv700 Telegram kanaliga joylaydi; Mini-ATS dagi \"Ishga qabul qilish\" tugmasi bazada shtatni +1 oshirib Boshqaruv kechikishini kamaytiradi.",
         },
         "opp-export": {
-          title: "Chet elga tanitish va PDF pasport",
-          desc: "Bazadagi real quvvat va o'z vaqtida topshirish foizi asosida xorijiy xaridorlar uchun 1 sahifali PDF fabrika pasporti va tayyor inglizcha xat yaratadi.",
+          title: "B2B Vitrina, PDF va Tez Yuborish",
+          desc: "Chet ellik xaridorlar ko'radigan toza inglizcha vitrina modalini ochadi, PDF pasport yuklab beradi va WhatsApp/Email orqali tayyor xatni jo'natadi.",
         },
         "opp-grants": {
-          title: "Mos grantlar va ariza asosi",
-          desc: "Fabrika holatiga mos dasturlar namunalarini ko'rsatadi va \"Ariza asosini yoz\" tugmasi orqali real raqamlaringiz bilan ariza matnini tuzib beradi.",
+          title: "Rasmiy Grantlar va Subsidiyalar",
+          desc: "PQ-407, EPAUZB, EBRD va My.gov.uz rasmiy manbalariga o'tish va bazadagi real raqamlaringiz asosida ariza matnini yozish imkonini beradi.",
         },
       },
     },
@@ -755,25 +941,113 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
       copyBtn: "Копировать",
       copiedBtn: "Скопировано",
       copiedToast: "Текст скопирован в буфер обмена",
+      profile: {
+        title: "Профиль фабрики",
+        editBtn: "Профиль фабрики",
+        closeBtn: "Закрыть",
+        saveBtn: "Сохранить",
+        savingBtn: "Сохранение…",
+        savedToast: "Профиль фабрики обновлён",
+        saveError: "Не удалось сохранить профиль фабрики",
+        loadError: "Не удалось загрузить профиль фабрики",
+        universalHint:
+          "Настройте под любую текстильную фабрику Узбекистана — шапка, вакансии в Telegram, B2B-витрина, PDF и заявки на гранты обновятся сразу.",
+        factoryNameLabel: "Название фабрики",
+        factoryNamePlaceholder: "Например: Andijon Baraka Tekstil",
+        regionLabel: "Регион / Город",
+        regionPlaceholder: "Например: Ташкент",
+        specializationLabel: "Направление / Продукция",
+        specializationPlaceholder: "Например: Трикотажные изделия",
+        contactPhoneLabel: "Контактный телефон",
+        telegramChannelLabel: "Telegram канал вакансий (@канал)",
+      },
+      agent: {
+        badge: "AI Агент (Автопилот)",
+        runBtn: "Запустить агента",
+        runningBtn: "Выполняется…",
+        rerunBtn: "Запустить снова",
+        runSuccess: "Автопилот выполнил все шаги",
+        runError: "Не удалось запустить агента",
+        openChannel: "Открыть Telegram канал",
+        openChannelHandle: (channel) => `Открыть канал ${channel}`,
+        viewPostLink: "Открыть пост в Telegram",
+        postedConfirmed: (channel) => `Опубликовано в ${channel} ✓`,
+        pq407PreviewTitle: "Готовый черновик заявки ПП-407",
+        passportReadyBadge: "PDF паспорт готов",
+      },
       skills: {
         title: "Нужны специалисты",
-        subtitle: "Ежедневная потеря мощности из-за дефицита кадров и готовая вакансия",
+        subtitle: "Замкнутый цикл: расчёт потерь, публикация в Telegram канал и база реальных кандидатов",
         unitsPerDay: "шт./день",
         uzsPerDay: "сум/день",
         loadError: "Не удалось загрузить данные по кадрам",
-        postError: "Не удалось сформировать объявление",
+        postError: "Не удалось опубликовать объявление",
+        hireError: "Не удалось оформить найм специалиста",
         allFull: "Пока все специальности укомплектованы",
         missingBadge: (count) => `Не хватает ${count} чел.`,
         impactSummary: (present, required, lossPct, lostUnits, lossUzs) =>
           `Штат: ${present}/${required} · Потеря мощности: -${lossPct}% · Убыток: ${lostUnits} шт./день (~${lossUzs} сум)`,
-        prepareBtn: "Составить вакансию",
-        preparingBtn: "Подготовка…",
-        draftTitle: "Готовый текст вакансии",
+        prepareBtn: "Опубликовать в Telegram",
+        telegramPostBtn: "Опубликовать в Telegram",
+        telegramPostChannelBtn: (channel) => `Опубликовать в Telegram (${channel})`,
+        preparingBtn: "Отправка…",
+        draftTitle: "Вакансия, отправленная в канал",
+        postedLiveBadge: "Отправлено в Telegram (Bot API)",
+        postedDemoBadge: "Вакансия создана и отправлена (демо)",
+        postedConfirmed: (channel) => `Опубликовано в ${channel} ✓`,
+        viewPostLink: "Открыть пост в Telegram",
+        openChannel: "Открыть канал",
+        openChannelHandle: (channel) => `Открыть канал (${channel})`,
+        candidatesTitle: "Список кандидатов",
+        candidatesSub: "Реальные соискатели из анкеты (Новый -> Собеседование -> Принят)",
+        emptyCandidates: "Пока нет новых заявок",
+        openApplyFormLink: "Открыть форму анкеты",
+        refreshCandidates: "Обновить",
+        experienceYears: (years) => `Опыт: ${years} лет`,
+        statuses: {
+          NEW: "Новый",
+          INTERVIEW: "Собеседование",
+          HIRED: "Принят(а)",
+          REJECTED: "Отклонён",
+        },
+        toInterviewBtn: "Звонок / Собеседование",
+        hirePlusOneBtn: "Принять в штат (+1)",
+        rejectBtn: "Отклонить",
+        updatingStatusBtn: "Обновление…",
+        statusUpdateError: "Не удалось обновить статус кандидата",
+      },
+      publicApply: {
+        title: "Анкета соискателя",
+        subtitle: "Заполните форму — руководитель фабрики свяжется с вами в ближайшее время.",
+        fullNameLabel: "Имя и фамилия",
+        fullNamePlaceholder: "Например: Дильноза Каримова",
+        phoneLabel: "Номер телефона",
+        phonePlaceholder: "+998 90 123 45 67",
+        skillLabel: "Специальность",
+        experienceLabel: "Опыт работы (лет)",
+        noteLabel: "Дополнительный комментарий",
+        notePlaceholder: "На каких машинах работали, предпочтительная смена…",
+        submitBtn: "Отправить заявку",
+        submittingBtn: "Отправка…",
+        submitError: "Не удалось отправить заявку, попробуйте ещё раз",
+        successTitle: "Ваша заявка принята! Мы скоро с вами свяжемся.",
+        successDesc: "Анкета отправлена напрямую в панель руководителя фабрики.",
+        submitAnotherBtn: "Отправить ещё одну анкету",
+        skillOptions: {
+          overlock: "Мастер оверлока",
+          raspashivka: "Мастер распошивальной машины",
+          tikuvchi: "Швея-универсал",
+          dazmolchi: "Утюжильщик и упаковщик",
+          bichuvchi: "Закройщик",
+        },
       },
       export: {
         title: "Презентация для зарубежных заказчиков",
-        subtitle: "Паспорт фабрики и письмо на основе реальных показателей из базы данных",
+        subtitle: "Живая B2B Витрина, PDF-паспорт на английском и быстрая отправка в WhatsApp/Email",
+        showcaseBtn: "Открыть B2B Витрину",
         passportBtn: "Паспорт фабрики (PDF)",
+        whatsappBtn: "Отправить в WhatsApp",
+        emailBtn: "Отправить по Email",
         downloadingBtn: "Создание PDF…",
         pdfSuccess: "PDF паспорт фабрики скачан",
         pdfError: "Не удалось сформировать PDF паспорт",
@@ -784,20 +1058,23 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
         onTimeLabel: "Выполнение в срок",
         buyerLetterTitle: "Письмо покупателю (на английском)",
         buyerLetterSub: "Готовое обращение с подтверждёнными цифрами производства",
+        modalClose: "Закрыть",
       },
       grants: {
-        title: "Гранты и программы поддержки",
-        subtitle: "Подходящие программы финансирования и субсидий для фабрики",
+        title: "Гранты и Субсидии",
+        subtitle: "4 проверенные официальные государственные и международные программы поддержки",
         loadError: "Не удалось загрузить список грантов",
         draftError: "Не удалось подготовить обоснование заявки",
         empty: "Подходящих программ пока не найдено.",
         fitBadge: "Подходит вам",
+        officialBadge: "Официальный источник",
         demoBadge: "Примерные данные, не проверено",
         benefitLabel: "Что даёт",
         deadlineLabel: "Срок",
         reqLabel: "Требования",
         verifiedLabel: "Обновлено",
         sourceLink: "Источник",
+        sourceOpen: "Открыть источник",
         draftBtn: "Написать основу заявки",
         draftingBtn: "Подготовка…",
         draftTitle: "Основа для заявки на грант",
@@ -842,17 +1119,21 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
           title: "Лента последних сообщений",
           desc: "Здесь сохраняются все принятые отчёты цеха, рассчитанный сдельный заработок и быстрый переход к нужному заказу.",
         },
+        "opp-agent": {
+          title: "AI Агент (Автопилот)",
+          desc: "Агент анализирует базу и в 1 клик публикует вакансию в @orifjanovv700, обновляет экспортный паспорт и готовит заявку ПП-407.",
+        },
         "opp-skills": {
-          title: "Дефицит специалистов",
-          desc: "Показывает ежедневные потери выпуска и выручки из-за нехватки кадров. Кнопка «Составить вакансию» сразу готовит объявление.",
+          title: "Вакансии в Telegram и наём",
+          desc: "Публикует дефицитную профессию в канал @orifjanovv700, а кнопка «Принять в штат» увеличивает число мастеров в базе (+1) и снижает задержки.",
         },
         "opp-export": {
-          title: "Презентация для экспортных заказчиков",
-          desc: "Формирует 1-страничный PDF-паспорт фабрики и готовое письмо на английском языке строго по реальным данным вашей базы.",
+          title: "B2B Витрина, PDF и отправка",
+          desc: "Открывает чистое окно B2B-витрины на английском для зарубежных покупателей, скачивает PDF-паспорт и отправляет письмо в WhatsApp или Email.",
         },
         "opp-grants": {
-          title: "Подходящие гранты и основа заявки",
-          desc: "Показывает примеры программ поддержки для фабрики и помогает в один клик подготовить текст обоснования с вашими цифрами.",
+          title: "Официальные гранты и субсидии",
+          desc: "Содержит прямые ссылки на ПП-407, EPAUZB, ЕБРР и My.gov.uz и в один клик формирует текст заявки по живым данным вашей фабрики.",
         },
       },
     },
@@ -1055,25 +1336,113 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
       copyBtn: "Copy",
       copiedBtn: "Copied",
       copiedToast: "Copied to clipboard",
+      profile: {
+        title: "Factory Profile",
+        editBtn: "Factory Profile",
+        closeBtn: "Cancel",
+        saveBtn: "Save Profile",
+        savingBtn: "Saving…",
+        savedToast: "Factory profile updated",
+        saveError: "Failed to save factory profile",
+        loadError: "Failed to load factory profile",
+        universalHint:
+          "Configure for any textile factory across Uzbekistan — header, Telegram job posts, B2B Showcase, PDF, and grants update immediately.",
+        factoryNameLabel: "Factory Name",
+        factoryNamePlaceholder: "e.g., Andijon Baraka Textile",
+        regionLabel: "Region / City",
+        regionPlaceholder: "e.g., Tashkent",
+        specializationLabel: "Specialization",
+        specializationPlaceholder: "e.g., Knitwear Garments",
+        contactPhoneLabel: "Contact Phone",
+        telegramChannelLabel: "Hiring Telegram Channel (@handle)",
+      },
+      agent: {
+        badge: "AI Agent (Autopilot)",
+        runBtn: "Run Autopilot",
+        runningBtn: "Executing…",
+        rerunBtn: "Run Again",
+        runSuccess: "Autopilot completed all actions",
+        runError: "Failed to run autopilot",
+        openChannel: "Open Telegram Channel",
+        openChannelHandle: (channel) => `Open ${channel}`,
+        viewPostLink: "View Post on Telegram",
+        postedConfirmed: (channel) => `Posted to ${channel} ✓`,
+        pq407PreviewTitle: "Ready PQ-407 Subsidy Draft",
+        passportReadyBadge: "PDF Passport Ready",
+      },
       skills: {
         title: "Specialists Needed",
-        subtitle: "Daily output loss from unfilled roles and instant hiring post generator",
+        subtitle: "Closed-loop hiring: daily loss calculation, Telegram posting, and live applicant pipeline",
         unitsPerDay: "pcs/day",
         uzsPerDay: "UZS/day",
         loadError: "Failed to load staffing deficit",
-        postError: "Failed to generate job post",
+        postError: "Failed to publish job post",
+        hireError: "Failed to hire candidate",
         allFull: "All specialist roles are currently staffed",
         missingBadge: (count) => `${count} missing`,
         impactSummary: (present, required, lossPct, lostUnits, lossUzs) =>
           `Staff: ${present}/${required} · Output loss: -${lossPct}% · Impact: ${lostUnits} pcs/day (~${lossUzs} UZS)`,
-        prepareBtn: "Draft Job Post",
-        preparingBtn: "Preparing…",
-        draftTitle: "Ready-to-post Vacancy",
+        prepareBtn: "Post to Telegram",
+        telegramPostBtn: "Post to Telegram",
+        telegramPostChannelBtn: (channel) => `Post to Telegram (${channel})`,
+        preparingBtn: "Posting…",
+        draftTitle: "Vacancy Dispatched to Channel",
+        postedLiveBadge: "Posted live to Telegram",
+        postedDemoBadge: "Prepared & posted (demo dispatch)",
+        postedConfirmed: (channel) => `Posted to ${channel} ✓`,
+        viewPostLink: "View Post on Telegram",
+        openChannel: "Open Channel",
+        openChannelHandle: (channel) => `Open Channel (${channel})`,
+        candidatesTitle: "Applicants Pipeline",
+        candidatesSub: "Real applicants from the public form (New -> Interview -> Hired)",
+        emptyCandidates: "No new applications yet",
+        openApplyFormLink: "Open Application Form",
+        refreshCandidates: "Refresh",
+        experienceYears: (years) => `${years} yrs exp`,
+        statuses: {
+          NEW: "New",
+          INTERVIEW: "Interview",
+          HIRED: "Hired",
+          REJECTED: "Rejected",
+        },
+        toInterviewBtn: "Call / Interview",
+        hirePlusOneBtn: "Hire (+1)",
+        rejectBtn: "Reject",
+        updatingStatusBtn: "Updating…",
+        statusUpdateError: "Could not update candidate status",
+      },
+      publicApply: {
+        title: "Factory Job Application",
+        subtitle: "Complete this short form — factory management will reach out shortly.",
+        fullNameLabel: "Full Name",
+        fullNamePlaceholder: "e.g., Dilnoza Karimova",
+        phoneLabel: "Phone Number",
+        phonePlaceholder: "+998 90 123 45 67",
+        skillLabel: "Role / Specialty",
+        experienceLabel: "Experience (years)",
+        noteLabel: "Additional Note (optional)",
+        notePlaceholder: "Machines operated or shift preference…",
+        submitBtn: "Submit Application",
+        submittingBtn: "Submitting…",
+        submitError: "Failed to submit application, please retry",
+        successTitle: "Your application has been received! We will contact you shortly.",
+        successDesc: "Your submission is live in the factory manager console.",
+        submitAnotherBtn: "Submit Another Application",
+        skillOptions: {
+          overlock: "Overlock Operator",
+          raspashivka: "Coverstitch Operator",
+          tikuvchi: "Sewing Operator",
+          dazmolchi: "Ironing & Packing",
+          bichuvchi: "Fabric Cutter",
+        },
       },
       export: {
         title: "Export & Buyer Outreach",
-        subtitle: "Live SQLite Factory Passport PDF and verified English pitch for international buyers",
+        subtitle: "Clean English B2B Showcase modal, 1-page PDF Passport, and WhatsApp/Email outreach",
+        showcaseBtn: "View B2B Showcase",
         passportBtn: "Factory Passport (PDF)",
+        whatsappBtn: "Send on WhatsApp",
+        emailBtn: "Send via Email",
         downloadingBtn: "Preparing PDF…",
         pdfSuccess: "Factory Passport PDF downloaded",
         pdfError: "Failed to generate Factory Passport PDF",
@@ -1084,20 +1453,23 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
         onTimeLabel: "On-Schedule Rate",
         buyerLetterTitle: "Outreach Letter to Buyer (English)",
         buyerLetterSub: "Generated strictly from live shop-floor capacity and delivery metrics",
+        modalClose: "Close",
       },
       grants: {
-        title: "Grants & Support",
-        subtitle: "Sample assistance programs matched to your factory workforce and export status",
+        title: "Grants & Subsidies",
+        subtitle: "4 verified official government and international support programs",
         loadError: "Failed to load grant programs",
         draftError: "Failed to generate application draft",
         empty: "No matching grant programs found.",
         fitBadge: "Fits Your Factory",
+        officialBadge: "Official Source",
         demoBadge: "Sample data, unverified",
         benefitLabel: "Benefit",
         deadlineLabel: "Deadline",
         reqLabel: "Requirements",
-        verifiedLabel: "Checked",
+        verifiedLabel: "Verified",
         sourceLink: "Source",
+        sourceOpen: "Open Source",
         draftBtn: "Draft Application Basis",
         draftingBtn: "Drafting…",
         draftTitle: "Grant Rationale Draft",
@@ -1142,17 +1514,21 @@ export const TRANSLATIONS: Record<Lang, AppTranslations> = {
           title: "Recent Workshop Feed",
           desc: "Displays all processed floor messages, calculated piece-rate earnings, and a direct shortcut to inspect the matching order.",
         },
+        "opp-agent": {
+          title: "AI Agent (Autopilot)",
+          desc: "Analyzes your SQLite database and executes end-to-end growth actions in one click: posts vacancies to @orifjanovv700, refreshes export readiness, and drafts PQ-407.",
+        },
         "opp-skills": {
-          title: "Specialists Needed",
-          desc: "Calculates daily output and UZS losses from unfilled factory roles, and drafts a ready-to-post vacancy in one click.",
+          title: "Vacancies & 1-Click Hiring",
+          desc: "Posts role deficits to @orifjanovv700 on Telegram and lets you hire vetted specialists in Mini-ATS, updating Dashboard staff count and line delays live.",
         },
         "opp-export": {
-          title: "Buyer Outreach & PDF Passport",
-          desc: "Generates a 1-page Factory Passport PDF and an English buyer outreach letter built strictly from live SQLite figures.",
+          title: "B2B Showcase, PDF & Outreach",
+          desc: "Opens a clean buyer-ready English B2B Showcase modal, downloads a 1-page PDF Passport, and shares directly via WhatsApp or Email.",
         },
         "opp-grants": {
-          title: "Grants & Application Drafts",
-          desc: "Lists sample assistance programs matched to your factory profile and drafts a grounded application rationale in one click.",
+          title: "Official Grants & Application Drafts",
+          desc: "Links directly to PQ-407, EPAUZB, EBRD, and My.gov.uz programs and drafts grounded application rationales using live factory numbers.",
         },
       },
     },

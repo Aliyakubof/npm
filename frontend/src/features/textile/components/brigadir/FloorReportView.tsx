@@ -90,7 +90,7 @@ export function FloorReportView({
       {telegram.botUsername && telegram.botLink && (
         <section
           data-tour="floor-telegram"
-          className={`bg-white border border-[#E2E8F0] rounded-xl px-5 py-4 shadow-xs flex flex-wrap items-center justify-between gap-4 ${getTourCardClass(
+          className={`bg-white border border-[#E2E8F0] rounded-xl px-4 sm:px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 ${getTourCardClass(
             "floor-telegram"
           )}`}
         >
@@ -111,16 +111,16 @@ export function FloorReportView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="w-full sm:w-auto flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={syncingTelegram}
               onClick={() => void onSyncTelegram()}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#0F172A] transition-colors duration-150 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-initial min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#0F172A] transition-colors duration-150 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw
                 aria-hidden="true"
-                className={`h-3.5 w-3.5 text-[#10B981] ${syncingTelegram ? "animate-spin" : ""}`}
+                className={`h-3.5 w-3.5 text-[#10B981] shrink-0 ${syncingTelegram ? "animate-spin" : ""}`}
               />
               <span>{syncingTelegram ? t.floor.checkingBot : t.floor.checkBot}</span>
             </button>
@@ -129,10 +129,10 @@ export function FloorReportView({
               href={telegram.botLink}
               target="_blank"
               rel="noreferrer"
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-medium shadow-xs transition-colors duration-150"
+              className="flex-1 sm:flex-initial min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-medium shadow-xs transition-colors duration-150"
             >
               <span>{t.floor.openTelegram}</span>
-              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             </a>
           </div>
         </section>
@@ -142,7 +142,7 @@ export function FloorReportView({
       <form
         data-tour="floor-composer"
         onSubmit={(e) => void handleSubmit(e)}
-        className={`bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
+        className={`bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-6 shadow-xs space-y-4 ${getTourCardClass(
           "floor-composer"
         )}`}
       >
@@ -201,12 +201,12 @@ export function FloorReportView({
               }
             }}
             placeholder={t.floor.placeholder}
-            className="w-full resize-none rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 outline-none px-3.5 py-3 text-[14px] text-[#0F172A] placeholder:text-[#64748B] transition-colors duration-150"
+            className="w-full resize-none rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 outline-none px-3.5 py-3 text-base sm:text-[14px] text-[#0F172A] placeholder:text-[#64748B] transition-colors duration-150"
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+          <div className="w-full sm:w-auto">
             <input
               ref={photoRef}
               type="file"
@@ -224,7 +224,7 @@ export function FloorReportView({
             <button
               type="button"
               onClick={() => photoRef.current?.click()}
-              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#0F172A] transition-colors duration-150 cursor-pointer"
+              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#0F172A] transition-colors duration-150 cursor-pointer"
             >
               <ImageIcon aria-hidden="true" className="h-4 w-4 text-[#10B981]" />
               <span>{t.floor.photoBtn}</span>
@@ -234,7 +234,7 @@ export function FloorReportView({
           <button
             type="submit"
             disabled={busy || (!text.trim() && !imageBase64)}
-            className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-sm font-medium shadow-xs transition-colors duration-150 cursor-pointer disabled:opacity-45"
+            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-sm font-medium shadow-xs transition-colors duration-150 cursor-pointer disabled:opacity-45"
           >
             {busy ? (
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
@@ -261,7 +261,7 @@ export function FloorReportView({
                     text: preset.messageText,
                   })
                 }
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#10B981] bg-[#F8FAFC] hover:bg-[#ECFDF5] text-xs font-medium text-[#0F172A] transition-colors duration-150 cursor-pointer disabled:opacity-50"
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#10B981] bg-[#F8FAFC] hover:bg-[#ECFDF5] text-xs font-medium text-[#0F172A] text-left leading-snug transition-colors duration-150 cursor-pointer disabled:opacity-50"
               >
                 {tr(preset.titleUz)}
               </button>
@@ -277,12 +277,12 @@ export function FloorReportView({
           "floor-feed"
         )}`}
       >
-        <div className="px-5 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+        <div className="px-4 sm:px-5 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
           <h3 className="text-sm font-bold text-[#0F172A]">{t.floor.recentTitle}</h3>
         </div>
 
         {data.recentReports.length === 0 ? (
-          <div className="p-8 text-center text-sm text-kulrang">
+          <div className="p-6 sm:p-8 text-center text-sm text-kulrang">
             {t.floor.emptyStart}{" "}
             <span translate="no" className="font-semibold text-siyoh">
               @{telegram.botUsername ?? "Textile_1_bot"}
@@ -295,7 +295,7 @@ export function FloorReportView({
             {data.recentReports.map((rep) => {
               const matchedOrder = data.orders.find((o) => o.id === rep.orderId);
               return (
-                <article key={rep.id} className="p-5 space-y-3 animate-panel-swap">
+                <article key={rep.id} className="p-4 sm:p-5 space-y-3 animate-panel-swap">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-kulrang">
                     <span className="font-semibold text-siyoh">{tr(rep.senderName)}</span>
                     <span className="tabular-nums">

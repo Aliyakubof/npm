@@ -12,6 +12,7 @@ dist/
 
 # Environment & Secrets
 .env
+backend/.env
 .env.local
 .env.*.local
 

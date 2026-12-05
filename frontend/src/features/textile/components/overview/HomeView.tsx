@@ -214,18 +214,18 @@ export function HomeView({
       <section
         data-tour="control-kpi"
         aria-label={t.kpi.riskyOrders}
-        className={`grid grid-cols-1 md:grid-cols-3 gap-4 ${
+        className={`grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 ${
           activeStepId === "control-kpi"
-            ? "tour-card-transition tour-card-active bg-[#F6F8FB] p-2.5 -m-2.5 rounded-2xl"
+            ? "tour-card-transition tour-card-active bg-[#F6F8FB] p-1.5 -m-1.5 sm:p-2.5 sm:-m-2.5 rounded-2xl"
             : "tour-card-transition"
         }`}
       >
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-medium text-[#475569]">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-xavf" />
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-xavf shrink-0" />
             <span>{t.kpi.riskyOrders}</span>
           </div>
-          <div className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
+          <div className="mt-1.5 text-2xl sm:text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
             <AnimatedNumber value={data.kpi.redCount} />
             <span className="ml-1.5 text-sm font-normal text-[#64748B]">
               / {data.kpi.totalOrders} {t.kpi.ordersCountUnit}
@@ -233,22 +233,22 @@ export function HomeView({
           </div>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-medium text-[#475569]">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#10B981]" />
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#10B981] shrink-0" />
             <span>{t.kpi.moneyAtRisk}</span>
           </div>
-          <div className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
+          <div className="mt-1.5 text-2xl sm:text-[28px] leading-tight font-bold tracking-tight text-[#0F172A] tabular-nums">
             $<AnimatedNumber value={data.kpi.totalMoneyAtRiskUsd} />
           </div>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-medium text-[#475569]">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-diqqat" />
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-diqqat shrink-0" />
             <span>{t.kpi.unaccountedGarments}</span>
           </div>
-          <div className="mt-1.5 text-[28px] leading-tight font-bold tracking-tight text-diqqat tabular-nums">
+          <div className="mt-1.5 text-2xl sm:text-[28px] leading-tight font-bold tracking-tight text-diqqat tabular-nums">
             <AnimatedNumber value={data.kpi.totalPripiskaUnits} />
             <span className="ml-1.5 text-sm font-normal text-[#64748B]">{t.kpi.piecesUnit}</span>
           </div>
@@ -259,18 +259,18 @@ export function HomeView({
       {topAlert && (
         <section
           data-tour="control-alert"
-          className={`bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 ${getTourCardClass(
+          className={`bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 ${getTourCardClass(
             "control-alert"
           )}`}
         >
-          <p className="text-[14px] text-[#0F172A] leading-relaxed flex-1 min-w-0">
+          <p className="text-[13px] sm:text-[14px] text-[#0F172A] leading-relaxed min-w-0 sm:flex-1">
             <span className="text-[#B91C1C] font-semibold mr-1.5">{t.alert.prefix}</span>
             {tr(topAlert.messageUz)}
           </p>
           <button
             type="button"
             onClick={() => handleFocusAlertOrder(topAlert.orderId)}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-medium shadow-xs transition-colors duration-150 cursor-pointer shrink-0"
+            className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white text-xs font-medium shadow-xs inline-flex items-center justify-center transition-colors duration-150 cursor-pointer shrink-0"
           >
             {t.alert.resolveBtn}
           </button>
@@ -290,7 +290,7 @@ export function HomeView({
             "control-orders"
           )}`}
         >
-          <div className="px-5 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-[#F8FAFC] rounded-t-xl lg:rounded-tr-none lg:rounded-tl-xl">
+          <div className="px-4 sm:px-5 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] rounded-t-xl lg:rounded-tr-none lg:rounded-tl-xl">
             <h2 className="text-sm font-bold text-[#0F172A]">{t.orders.title}</h2>
             <div className="flex items-center gap-1 text-xs">
               <button
@@ -343,7 +343,7 @@ export function HomeView({
                       type="button"
                       aria-current={active ? "true" : undefined}
                       onClick={() => onSelectOrder(order.id)}
-                      className={`w-[calc(100%-1rem)] mx-2 my-1 px-3 py-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer flex items-center gap-3 ${active
+                      className={`w-[calc(100%-0.75rem)] sm:w-[calc(100%-1rem)] mx-1.5 sm:mx-2 my-1 px-2.5 sm:px-3 py-2.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer flex items-center gap-2.5 sm:gap-3 ${active
                         ? "bg-[#ECFDF5] border-[#10B981]/40"
                         : "bg-transparent border-transparent hover:bg-[#F8FAFC]"
                         }`}
@@ -354,8 +354,8 @@ export function HomeView({
                       />
 
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-x-2 gap-y-1">
+                          <div className="min-w-[155px] sm:min-w-0 flex-1">
                             <div className="text-[14px] font-semibold text-[#0F172A] truncate">
                               {tr(order.productName)}
                             </div>
@@ -367,7 +367,7 @@ export function HomeView({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                             {order.moneyAtRiskUsd >= 50 && (
                               <span className="text-xs font-semibold text-[#0F172A] tabular-nums">
                                 ${fmtNum(order.moneyAtRiskUsd)}
@@ -394,16 +394,16 @@ export function HomeView({
             data-tour="control-inspector"
             ref={panelRef}
             key={selectedOrder.id}
-            className={`lg:col-span-7 bg-white rounded-b-xl lg:rounded-bl-none lg:rounded-r-xl p-5 sm:p-6 space-y-5 scroll-mt-20 animate-panel-swap ${getTourCardClass(
+            className={`lg:col-span-7 bg-white rounded-b-xl lg:rounded-bl-none lg:rounded-r-xl p-4 sm:p-6 space-y-5 scroll-mt-32 lg:scroll-mt-20 animate-panel-swap ${getTourCardClass(
               "control-inspector"
             )}`}
           >
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
-              <div className="min-w-0">
-                <h2 className="text-[18px] font-bold tracking-tight text-[#0F172A] truncate">
+            <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5 sm:gap-3 pb-4 border-b border-[#E2E8F0]">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[17px] sm:text-[18px] font-bold tracking-tight text-[#0F172A] break-words sm:truncate">
                   {tr(selectedOrder.productName)}
                 </h2>
-                <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                <p className="text-xs text-[#64748B] mt-0.5 break-words sm:truncate">
                   <span translate="no" className="font-semibold text-[#0F172A]">
                     {selectedOrder.id}
                   </span>{" "}
@@ -445,7 +445,7 @@ export function HomeView({
                     return (
                       <label
                         key={sc.scenarioId}
-                        className={`w-full px-4 py-3 text-left rounded-xl border transition-colors duration-150 cursor-pointer flex items-start gap-3 ${active
+                        className={`w-full px-3.5 sm:px-4 py-3 text-left rounded-xl border transition-colors duration-150 cursor-pointer flex items-start gap-3 ${active
                           ? "bg-[#ECFDF5]/60 border-[#10B981] ring-1 ring-[#10B981]"
                           : "bg-white border-[#E2E8F0] hover:bg-[#F8FAFC]"
                           }`}
@@ -551,18 +551,18 @@ export function HomeView({
         data-tour="control-bottom"
         className={`grid grid-cols-1 md:grid-cols-3 gap-4 ${
           activeStepId === "control-bottom"
-            ? "tour-card-transition tour-card-active bg-[#F6F8FB] p-2.5 -m-2.5 rounded-2xl"
+            ? "tour-card-transition tour-card-active bg-[#F6F8FB] p-1.5 -m-1.5 sm:p-2.5 sm:-m-2.5 rounded-2xl"
             : "tour-card-transition"
         }`}
       >
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs space-y-2.5">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-2.5">
           <h3 className="text-xs font-bold text-[#475569]">{t.bottom.staffTitle}</h3>
           <div className="space-y-1.5">
             {data.skills.map((s) => (
-              <div key={s.skillCode} className="flex items-center justify-between text-xs py-0.5">
-                <span className="text-[#0F172A]">{tr(s.skillLabelUz.split(" (")[0])}</span>
+              <div key={s.skillCode} className="flex items-center justify-between gap-2 text-xs py-0.5">
+                <span className="text-[#0F172A] min-w-0 truncate">{tr(s.skillLabelUz.split(" (")[0])}</span>
                 <span
-                  className={`font-semibold tabular-nums ${s.deficitCount > 0 ? "text-xavf" : "text-joyida"
+                  className={`font-semibold tabular-nums shrink-0 ${s.deficitCount > 0 ? "text-xavf" : "text-joyida"
                     }`}
                 >
                   {s.presentCount}/{s.requiredCount}
@@ -573,28 +573,28 @@ export function HomeView({
           </div>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs space-y-2.5">
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-2.5">
           <h3 className="text-xs font-bold text-[#475569]">{t.bottom.cashflowTitle}</h3>
           <div className="space-y-1.5">
             {data.cashflow30d.map((w) => (
-              <div key={w.weekLabel} className="flex items-center justify-between text-xs py-0.5">
-                <span className="text-[#0F172A]">{tr(w.weekLabel)}</span>
+              <div key={w.weekLabel} className="flex items-center justify-between gap-2 text-xs py-0.5">
+                <span className="text-[#0F172A] min-w-0 truncate">{tr(w.weekLabel)}</span>
                 {w.isCashGap ? (
-                  <span className="font-semibold text-xavf tabular-nums">
+                  <span className="font-semibold text-xavf tabular-nums shrink-0">
                     -{w.cashGapUzsMln.toFixed(1)} {t.bottom.mlnUnit}
                   </span>
                 ) : (
-                  <span className="font-medium text-joyida tabular-nums">{t.bottom.sufficient}</span>
+                  <span className="font-medium text-joyida tabular-nums shrink-0">{t.bottom.sufficient}</span>
                 )}
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-[#475569]">{t.bottom.partnersTitle}</h3>
-            <span className="text-[11px] font-semibold text-[#059669]">{t.bottom.activeBadge}</span>
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-[#475569] truncate">{t.bottom.partnersTitle}</h3>
+            <span className="text-[11px] font-semibold text-[#059669] shrink-0">{t.bottom.activeBadge}</span>
           </div>
           <div className="space-y-1.5">
             {data.subcontractors.map((p) => (
@@ -602,7 +602,7 @@ export function HomeView({
                 key={p.partnerId}
                 className="flex items-center justify-between gap-2 text-xs py-0.5"
               >
-                <span className="text-[#0F172A] truncate">{tr(p.name.split(" (")[0])}</span>
+                <span className="text-[#0F172A] min-w-0 truncate">{tr(p.name.split(" (")[0])}</span>
                 <span className="font-semibold text-[#059669] tabular-nums shrink-0">
                   +{p.freeDailyCapacityQty}/{t.bottom.perDayUnit}
                 </span>

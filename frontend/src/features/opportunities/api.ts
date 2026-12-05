@@ -1,13 +1,30 @@
 import type { Lang } from "../../i18n/translations";
 import type { SourceMode } from "../textile/types";
 import type {
+  AgentPlanData,
+  AgentRunResult,
   BuyerBriefData,
+  CandidateApplyPayload,
+  CandidateRecord,
+  CandidateStatus,
+  CandidateStatusAction,
+  CandidateStatusUpdateResult,
+  FactoryProfile,
   GrantDraftResult,
   GrantItem,
   JobPostResult,
   LocalizedCopy,
+  ShowcaseLineItem,
   SkillsGapData,
 } from "./types";
+
+interface RawFactoryProfile {
+  factory_name: string;
+  region: string;
+  specialization: string;
+  contact_phone: string;
+  telegram_channel: string;
+}
 
 interface RawSkillsGapResponse {
   factory_name: string;
@@ -27,21 +44,67 @@ interface RawSkillsGapResponse {
   }>;
 }
 
+interface RawCandidateRecord {
+  id: number;
+  full_name: string;
+  phone: string;
+  skill: string;
+  skill_label: LocalizedCopy;
+  experience_years: number;
+  note: string;
+  status: CandidateStatus;
+  created_at: string;
+}
+
+interface RawCandidatesListResponse {
+  candidates: RawCandidateRecord[];
+}
+
+interface RawCandidateStatusUpdateResponse {
+  candidate: RawCandidateRecord;
+  skill_updated: boolean;
+  new_present: number | null;
+  required_count: number | null;
+  updated_order_id: string | null;
+  updated_delay_days: number | null;
+  message: LocalizedCopy;
+}
+
 interface RawJobPostResponse {
   skill: string;
   lang: Lang;
   missing_count: number;
   post_text: string;
   source_mode: SourceMode;
+  telegram_channel: string;
+  telegram_url: string;
+  apply_url: string;
+  sent_live: boolean;
+  telegram_sent_live: boolean;
+  post_url: string | null;
+  telegram_error: string | null;
+  delivery_status: string;
 }
 
 interface RawBuyerBriefResponse {
   factory_name: string;
+  region: string;
+  specialization: string;
+  contact_phone: string;
   total_daily_capacity_units: number;
   active_orders_count: number;
   on_time_pct: number;
   total_present_workers: number;
   total_required_workers: number;
+  core_products_en: string[];
+  showcase_lines: Array<{
+    order_id: string;
+    line_id: string;
+    product_name_en: string;
+    business_model: string;
+    total_qty: number;
+    daily_capacity_qty: number;
+  }>;
   buyer_letter_en: string;
 }
 
@@ -68,6 +131,51 @@ interface RawGrantDraftResponse {
   is_demo: boolean;
 }
 
+interface RawAgentPlanResponse {
+  headline: LocalizedCopy;
+  summary: LocalizedCopy;
+  missing_workers: number;
+  affected_roles_count: number;
+  telegram_channel: string;
+  top_grant_id: string;
+}
+
+interface RawAgentRunResponse {
+  status: "completed";
+  lang: Lang;
+  steps: Array<{
+    step_id: string;
+    done: boolean;
+    message: LocalizedCopy;
+    detail: LocalizedCopy;
+  }>;
+  telegram_channel: string;
+  telegram_url: string;
+  apply_url: string;
+  sent_live: boolean;
+  telegram_sent_live: boolean;
+  post_url: string | null;
+  telegram_error: string | null;
+  job_post_preview: string;
+  pq407_draft_preview: string;
+  passport_ready: boolean;
+  source_mode: SourceMode;
+}
+
+function mapCandidate(raw: RawCandidateRecord): CandidateRecord {
+  return {
+    id: raw.id,
+    fullName: raw.full_name,
+    phone: raw.phone,
+    skill: raw.skill,
+    skillLabel: raw.skill_label,
+    experienceYears: raw.experience_years,
+    note: raw.note,
+    status: raw.status,
+    createdAt: raw.created_at,
+  };
+}
+
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
     const body = (await res.json()) as { detail?: string };
@@ -78,6 +186,154 @@ async function readErrorMessage(res: Response, fallback: string): Promise<string
     // Plain fallback
   }
   return fallback;
+}
+
+function mapFactoryProfile(raw: RawFactoryProfile): FactoryProfile {
+  return {
+    factoryName: raw.factory_name,
+    region: raw.region,
+    specialization: raw.specialization,
+    contactPhone: raw.contact_phone,
+    telegramChannel: raw.telegram_channel,
+  };
+}
+
+export async function fetchFactoryProfile(): Promise<FactoryProfile> {
+  const res = await fetch("/api/opportunities/factory-profile");
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
+  }
+  const raw = (await res.json()) as RawFactoryProfile;
+  return mapFactoryProfile(raw);
+}
+
+export async function updateFactoryProfile(payload: FactoryProfile): Promise<FactoryProfile> {
+  const res = await fetch("/api/opportunities/factory-profile", {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      factory_name: payload.factoryName,
+      region: payload.region,
+      specialization: payload.specialization,
+      contact_phone: payload.contactPhone,
+      telegram_channel: payload.telegramChannel,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
+  }
+  const raw = (await res.json()) as RawFactoryProfile;
+  return mapFactoryProfile(raw);
+}
+
+export async function submitCandidateApplication(
+  payload: CandidateApplyPayload
+): Promise<CandidateRecord> {
+  const res = await fetch("/api/opportunities/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      full_name: payload.fullName,
+      phone: payload.phone,
+      skill: payload.skill,
+      experience_years: payload.experienceYears,
+      note: payload.note,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
+  }
+  const raw = (await res.json()) as RawCandidateRecord;
+  return mapCandidate(raw);
+}
+
+export async function fetchCandidates(): Promise<CandidateRecord[]> {
+  const res = await fetch("/api/opportunities/candidates", {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
+  }
+  const raw = (await res.json()) as RawCandidatesListResponse;
+  return (raw.candidates ?? []).map(mapCandidate);
+}
+
+export async function updateCandidateStatus(
+  candidateId: number,
+  status: CandidateStatusAction
+): Promise<CandidateStatusUpdateResult> {
+  const res = await fetch(`/api/opportunities/candidates/${candidateId}/status`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
+  }
+  const raw = (await res.json()) as RawCandidateStatusUpdateResponse;
+  return {
+    candidate: mapCandidate(raw.candidate),
+    skillUpdated: raw.skill_updated,
+    newPresent: raw.new_present,
+    requiredCount: raw.required_count,
+    updatedOrderId: raw.updated_order_id,
+    updatedDelayDays: raw.updated_delay_days,
+    message: raw.message,
+  };
+}
+
+export async function fetchAgentPlan(): Promise<AgentPlanData> {
+  const res = await fetch("/api/opportunities/agent/plan", {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
+  }
+  const raw = (await res.json()) as RawAgentPlanResponse;
+  return {
+    headline: raw.headline,
+    summary: raw.summary,
+    missingWorkers: raw.missing_workers,
+    affectedRolesCount: raw.affected_roles_count,
+    telegramChannel: raw.telegram_channel,
+    topGrantId: raw.top_grant_id,
+  };
+}
+
+export async function runAutopilotAgent(lang: Lang): Promise<AgentRunResult> {
+  const res = await fetch("/api/opportunities/agent/run", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lang }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
+  }
+  const raw = (await res.json()) as RawAgentRunResponse;
+  return {
+    status: raw.status,
+    lang: raw.lang,
+    steps: raw.steps.map((s) => ({
+      stepId: s.step_id,
+      done: s.done,
+      message: s.message,
+      detail: s.detail,
+    })),
+    telegramChannel: raw.telegram_channel,
+    telegramUrl: raw.telegram_url,
+    applyUrl: raw.apply_url,
+    sentLive: Boolean(raw.sent_live ?? raw.telegram_sent_live),
+    telegramSentLive: Boolean(raw.sent_live ?? raw.telegram_sent_live),
+    postUrl: raw.post_url ?? null,
+    telegramError: raw.telegram_error ?? null,
+    jobPostPreview: raw.job_post_preview,
+    pq407DraftPreview: raw.pq407_draft_preview,
+    passportReady: raw.passport_ready,
+    sourceMode: raw.source_mode,
+  };
 }
 
 export async function fetchSkillsGap(): Promise<SkillsGapData> {
@@ -112,7 +368,7 @@ export async function generateJobPost(skill: string, lang: Lang): Promise<JobPos
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ skill, lang }),
+    body: JSON.stringify({ skill, lang, send_to_telegram: true }),
   });
   if (!res.ok) {
     throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
@@ -124,6 +380,14 @@ export async function generateJobPost(skill: string, lang: Lang): Promise<JobPos
     missingCount: raw.missing_count,
     postText: raw.post_text,
     sourceMode: raw.source_mode,
+    telegramChannel: raw.telegram_channel,
+    telegramUrl: raw.telegram_url,
+    applyUrl: raw.apply_url,
+    sentLive: Boolean(raw.sent_live ?? raw.telegram_sent_live),
+    telegramSentLive: Boolean(raw.sent_live ?? raw.telegram_sent_live),
+    postUrl: raw.post_url ?? null,
+    telegramError: raw.telegram_error ?? null,
+    deliveryStatus: raw.delivery_status,
   };
 }
 
@@ -135,13 +399,26 @@ export async function fetchBuyerBrief(): Promise<BuyerBriefData> {
     throw new Error(await readErrorMessage(res, `HTTP ${res.status}`));
   }
   const raw = (await res.json()) as RawBuyerBriefResponse;
+  const showcaseLines: ShowcaseLineItem[] = (raw.showcase_lines ?? []).map((line) => ({
+    orderId: line.order_id,
+    lineId: line.line_id,
+    productNameEn: line.product_name_en,
+    businessModel: line.business_model,
+    totalQty: line.total_qty,
+    dailyCapacityQty: line.daily_capacity_qty,
+  }));
   return {
     factoryName: raw.factory_name,
+    region: raw.region,
+    specialization: raw.specialization,
+    contactPhone: raw.contact_phone,
     totalDailyCapacityUnits: raw.total_daily_capacity_units,
     activeOrdersCount: raw.active_orders_count,
     onTimePct: raw.on_time_pct,
     totalPresentWorkers: raw.total_present_workers,
     totalRequiredWorkers: raw.total_required_workers,
+    coreProductsEn: raw.core_products_en ?? [],
+    showcaseLines,
     buyerLetterEn: raw.buyer_letter_en,
   };
 }

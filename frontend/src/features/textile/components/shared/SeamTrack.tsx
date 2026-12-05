@@ -57,17 +57,24 @@ export function SeamTrack({
     <div
       role="img"
       aria-label={ariaLabel}
-      className="grid grid-cols-2 sm:grid-cols-4 border border-[#E2E8F0] rounded-lg overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] bg-white"
+      className="grid grid-cols-2 sm:grid-cols-4 border border-[#E2E8F0] rounded-lg overflow-hidden bg-white"
     >
-      {model.stages.map((stage) => {
+      {model.stages.map((stage, idx) => {
         const isBreak = model.breakAt === stage.id;
         const fillPct = Math.round(stage.ratio * 100);
         const label = stageLabelById[stage.id] ?? stage.labelUz;
+        const borderClasses = [
+          idx < 2 ? "border-b sm:border-b-0 border-[#E2E8F0]" : "",
+          idx % 2 === 0 ? "border-r border-[#E2E8F0]" : "",
+          idx < 3 ? "sm:border-r sm:border-[#E2E8F0]" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
 
         return (
           <div
             key={stage.id}
-            className={`p-3 min-w-0 ${isBreak ? "bg-[#FEF2F2]/60" : "bg-white"}`}
+            className={`p-3 min-w-0 ${borderClasses} ${isBreak ? "bg-[#FEF2F2]/60" : "bg-white"}`}
           >
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-[#0F172A] truncate">{label}</span>
@@ -83,7 +90,7 @@ export function SeamTrack({
               />
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-1 text-xs tabular-nums">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
               <span className="font-medium text-[#0F172A]">
                 {fmtNum(stage.qty)} {t.seam.unit}
               </span>
